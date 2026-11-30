@@ -46,8 +46,9 @@ expeditions, track parks and regions, and earn achievements from your travel his
   (every World Atlas country/territory, Mythic). Biome Explorer has six milestones: Field Naturalist
   (1 biome, Common), Junior Ecologist (3, Uncommon), Hemisphere Ecologist (7, Rare),
   Biosphere Scholar (10, Epic), Almost There! (13, Legendary), and Gaia Wanderer (all 14, Mythic).
-  Existing travel progress counts immediately. The seven new milestones temporarily reuse themed
-  achievement images until dedicated artwork is supplied.
+  Existing travel progress counts immediately. Every achievement has dedicated artwork in
+  `assets/achievements/`; the app loads 256×256 PNG badges, and full-resolution source art is kept
+  alongside them.
 - Waterfall achievements automatically recognize visited locations whose names or categories include
   “waterfall”; Focal Length counts photos saved to trip journals.
 

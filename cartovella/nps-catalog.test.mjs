@@ -7543,6 +7543,12 @@ const unmetAchievementData = await readFile(new URL(`./assets/achievements/${unm
 assert.equal(unmetAchievementData.subarray(1, 4).toString(), 'PNG', 'shared locked artwork exists and is PNG');
 check('achievement artwork maps supplied badge images to tiers and has no emoji fallback', () => {
   assert.equal(achievementImages.length, 42);
+  const tierTitles = new Set(vm.runInContext('ACHIEVEMENTS.flatMap(a=>a.tiers.map(t=>t.title))', context));
+  const mappedTitles = new Set(achievementImages.map(([title]) => title));
+  assert.deepEqual([...tierTitles].filter(title => !mappedTitles.has(title)), [], 'tiers without badge artwork');
+  assert.deepEqual([...mappedTitles].filter(title => !tierTitles.has(title)), [], 'badge artwork without a tier');
+  assert.equal(new Set(achievementImages.map(([, filename]) => filename)).size, achievementImages.length,
+    'each achievement has its own artwork instead of a shared placeholder');
   for (const [title, filename] of achievementImages) {
     context.artworkTitle = title;
     const markup = vm.runInContext(`(()=>{
