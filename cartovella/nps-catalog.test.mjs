@@ -1908,6 +1908,8 @@ check('primary feature choices unlock by level and can be skipped', () => {
     vm.runInContext(`AppState.homeBase=null;AppState.viewOnly=false;profileOnlyView=false;
       onboarding={unlockedAll:false,chosenTools:[]};onboardingLevel=1;updateHeaderNavigation()`, context);
     assert.deepEqual(visibleTabs(), ['map']);
+    assert.match(html, /\.header-icon\.hidden[^{]*\{\s*display:\s*none;/,
+      'locked header tabs stay hidden even though styles.css loads before the inline .header-icon rule');
     assert.equal(element('toolUnlockModal').classList.contains('hidden'), true);
     assert.equal(element('btnUnlockAllFeatures').classList.contains('hidden'), false);
 

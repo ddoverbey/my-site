@@ -537,6 +537,15 @@
         display: none;
       }
     }
+    /* styles.css loads before this block, so component display rules above would otherwise override
+       its .hidden utility (e.g. locked header tabs stayed visible). Keep .hidden authoritative. */
+    .header-icon.hidden, .achievement-icon.hidden, .xp-floater.hidden,
+    .passport-flags.hidden, .country-flag.hidden, .state-flag.hidden,
+    .travel-journal-summary.hidden, .travel-journal-overview.hidden, .travel-journal-metrics.hidden,
+    .travel-journal-details.hidden, .travel-journal-form.hidden, .travel-journal-toolbar.hidden,
+    .travel-journal-photos.hidden, .travel-journal-upload.hidden {
+      display: none;
+    }
   </style>
 </head>
 <body class="h-screen w-screen flex flex-col bg-[#060913] text-slate-100 select-none">
