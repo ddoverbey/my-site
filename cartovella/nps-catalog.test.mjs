@@ -280,17 +280,19 @@ check('character customization appears above the stage and progress summary', ()
 check('coupled local scripts use a shared release URL so cached old assets cannot break new HTML', () => {
   const sources = [...html.matchAll(/<script src="(\.\/[^"]+)"/g)].map(match => match[1]);
   assert.equal(sources.length, 10);
-  assert.ok(sources.every(source => source.endsWith('?v=20261108-transit-colors-v1')));
+  assert.ok(sources.every(source => source.endsWith('?v=20261130-biome-icons-v1')));
   assert.ok(sources.some(source => source.startsWith('./character-creator.js?')));
   assert.ok(sources.some(source => source.startsWith('./expedition-ui.js?')));
 });
 await checkAsync('production styles are precompiled and include runtime-created UI utilities', async () => {
   const styles = await readFile(new URL('./styles.css', import.meta.url), 'utf8');
-  assert.ok(html.includes('./styles.css?v=20261108-performance-v1'));
+  assert.ok(html.includes('./styles.css?v=20261130-styles-v1'));
   assert.ok(!html.includes('cdn.tailwindcss.com'));
   assert.ok(!html.includes('tailwind.config'));
   assert.ok(styles.length < 100000);
-  for (const utility of ['.hidden{display:none}', '.transition-colors{', '.font-sans{', '.text-sky-200{']) {
+  for (const utility of ['.hidden{display:none}', '.transition-colors{', '.font-sans{', '.text-sky-200{',
+    '.text-orange-500{', '.border-orange-500\\/30{', '.bg-orange-500\\/10{',
+    '.max-h-\\[calc\\(100dvh-2rem\\)\\]{', '.overscroll-contain{']) {
     assert.ok(styles.includes(utility), `Missing utility ${utility}`);
   }
 });
