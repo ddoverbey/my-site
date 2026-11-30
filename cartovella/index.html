@@ -282,7 +282,12 @@
       pointer-events: none;
       z-index: 450;
       transition: opacity 0.5s ease;
+      transform-origin: 0 0;
       will-change: transform;
+    }
+    /* Match Leaflet's tile zoom transition; the id rule above would otherwise drop it. */
+    .leaflet-zoom-anim #fogCanvasOverlay {
+      transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1), opacity 0.5s ease;
     }
     #settingsMenu summary { list-style: none; }
     #settingsMenu summary::-webkit-details-marker { display: none; }
@@ -3940,6 +3945,10 @@
     let fogPadding = { x: 0, y: 0 };
     let fogZoomAnimating = false;
     let fogCanvasExpandedForZoom = false;
+    // Layer point of the viewport's top-left when the bitmap was drawn; fog pixels are relative to it.
+    let fogViewOffset = { x: 0, y: 0 };
+    // Zoom, pixel origin, and pane position of the drawn bitmap, used to scale it with the map during zoom.
+    let fogFrame = null;
     let homeAuraPulseStarted = null;
     let homeAuraFrame = null;
     const discoveryPulses = new Map();
@@ -3987,10 +3996,12 @@
       map.createPane('destinationMarkerPane');
       map.getPane('destinationMarkerPane').style.zIndex = '460';
 
-      // Let Leaflet transform the fog and atlas together during pan and zoom.
+      // The pane carries the fog with the atlas while panning. Leaflet panes are not scaled during zoom,
+      // so the zoom handlers below transform the canvas the same way Leaflet's own renderers do.
       map.createPane('fogCanvasPane');
       map.getPane('fogCanvasPane').style.zIndex = '450';
       fogCanvas = document.getElementById('fogCanvasOverlay');
+      fogCanvas.classList.add('leaflet-zoom-animated');
       map.getPane('fogCanvasPane').appendChild(fogCanvas);
       fogCtx = fogCanvas.getContext('2d');
       resizeFogCanvas();
@@ -4006,7 +4017,12 @@
       });
       map.on('contextmenu', event => openCustomLocation(event.latlng.lat, event.latlng.lng));
       map.on('zoomstart', () => { fogZoomAnimating = true; });
-      map.on('zoomanim', event => expandFogCanvasForZoom(event.zoom));
+      map.on('zoomanim', event => {
+        expandFogCanvasForZoom(event.zoom);
+        transformFogCanvasForZoom(event.center, event.zoom);
+      });
+      // Pinch and flyTo zooms step through intermediate zoom levels without a zoomanim event.
+      map.on('zoom', () => transformFogCanvasForZoom(map.getCenter(), map.getZoom()));
       map.on('zoomend', () => {
         fogZoomAnimating = false;
         if (fogCanvasExpandedForZoom) {
@@ -4042,14 +4058,39 @@
       fogCanvas.height = size.y * 3;
       fogCanvas.style.width = `${fogCanvas.width}px`;
       fogCanvas.style.height = `${fogCanvas.height}px`;
-      fogCanvas.style.left = `${-fogPadding.x}px`;
-      fogCanvas.style.top = `${-fogPadding.y}px`;
-      fogCanvas.style.transformOrigin = `${fogPadding.x + size.x / 2}px ${fogPadding.y + size.y / 2}px`;
+    }
+
+    function fogCanvasPositioningAvailable() {
+      return typeof L !== 'undefined' && !!L?.DomUtil?.setPosition && !!map?.containerPointToLayerPoint &&
+        !!map.getPixelOrigin;
+    }
+
+    // Aligns the overscanned bitmap with the current viewport; called whenever the bitmap is redrawn.
+    function positionFogCanvas() {
+      if (!fogCanvasPositioningAvailable()) return;
+      const viewTopLeft = map.containerPointToLayerPoint([0, 0]).round();
+      fogViewOffset = { x: viewTopLeft.x, y: viewTopLeft.y };
+      fogFrame = {
+        zoom: map.getZoom(),
+        origin: map.getPixelOrigin().clone(),
+        topLeft: viewTopLeft.subtract([fogPadding.x, fogPadding.y])
+      };
+      L.DomUtil.setPosition(fogCanvas, fogFrame.topLeft);
+    }
+
+    // Mirrors L.Renderer#_updateTransform so the fog bitmap scales in lockstep with the imagery tiles.
+    function transformFogCanvasForZoom(center, zoom) {
+      if (!fogFrame || !fogCanvas || !map?._getNewPixelOrigin || AppState.currentTab !== 'map') return;
+      const scale = map.getZoomScale(zoom, fogFrame.zoom);
+      if (!Number.isFinite(scale)) return;
+      const position = fogFrame.topLeft.add(fogFrame.origin).multiplyBy(scale)
+        .subtract(map._getNewPixelOrigin(center, zoom));
+      L.DomUtil.setTransform(fogCanvas, position, scale);
     }
 
     function expandFogCanvasForZoom(targetZoom) {
       if (!fogCanvas || !map || AppState.currentTab !== 'map') return;
-      const scale = map.getZoomScale(targetZoom, map.getZoom());
+      const scale = map.getZoomScale(targetZoom, fogFrame?.zoom ?? map.getZoom());
       if (!Number.isFinite(scale) || scale >= 1) return;
 
       const size = map.getSize();
@@ -4073,9 +4114,9 @@
       fogPadding = { x: padX, y: padY };
       fogCanvas.style.width = `${fogCanvas.width}px`;
       fogCanvas.style.height = `${fogCanvas.height}px`;
-      fogCanvas.style.left = `${-padX}px`;
-      fogCanvas.style.top = `${-padY}px`;
-      fogCanvas.style.transformOrigin = `${padX + size.x / 2}px ${padY + size.y / 2}px`;
+      if (fogFrame) {
+        fogFrame.topLeft = fogFrame.topLeft.subtract([padX - previousPadding.x, padY - previousPadding.y]);
+      }
 
       fogCtx = fogCanvas.getContext('2d');
       fogCtx.fillStyle = `rgba(235, 239, 245, ${oceanFogOpacity()})`;
@@ -4138,8 +4179,9 @@
     }
 
     function fogLayerPoint(latLng) {
-      return map.latLngToLayerPoint
-        ? map.latLngToLayerPoint(latLng) : map.latLngToContainerPoint(latLng);
+      if (!map.latLngToLayerPoint) return map.latLngToContainerPoint(latLng);
+      const point = map.latLngToLayerPoint(latLng);
+      return fogViewOffset.x || fogViewOffset.y ? point.subtract([fogViewOffset.x, fogViewOffset.y]) : point;
     }
 
     function fogPulsing() {
@@ -4170,6 +4212,7 @@
 
     function showFog() {
       if (!fogCtx || !map || fogZoomAnimating || AppState.currentTab !== 'map') return;
+      positionFogCanvas();
       if (AppState.mode !== 'classic' && fogTilesAvailable() && !fogPulsing()) {
         compositeFogTiles();
       } else {

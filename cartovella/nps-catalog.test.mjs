@@ -3415,17 +3415,52 @@ check('fog radius scales continuously with zoom without a 25-pixel floor', () =>
   assert.equal(vm.runInContext('calculatePixelRadius(90, 85)', context),
     vm.runInContext('calculatePixelRadius(85.05112878, 85)', context));
 });
-check('fog canvas overscan is positioned in a Leaflet pane for shared map transforms', () => {
+check('fog canvas overscan is sized for a Leaflet pane and animates with map zooms', () => {
   vm.runInContext('resizeFogCanvas()', context);
   assert.equal(element('fogCanvasOverlay').width, 2400);
   assert.equal(element('fogCanvasOverlay').height, 1800);
-  assert.equal(element('fogCanvasOverlay').style.left, '-800px');
-  assert.equal(element('fogCanvasOverlay').style.transformOrigin, '1200px 900px');
   assert.equal(element('fogCanvasOverlay').style.transform || '', '');
   assert.match(html, /map\.createPane\('fogCanvasPane'\)/);
   assert.match(html, /map\.getPane\('fogCanvasPane'\)\.appendChild\(fogCanvas\)/);
+  assert.match(html, /fogCanvas\.classList\.add\('leaflet-zoom-animated'\)/);
+  assert.match(html, /\.leaflet-zoom-anim #fogCanvasOverlay \{\s*transition: transform 0\.25s cubic-bezier\(0, 0, 0\.25, 1\)/);
   assert.match(html, /map\.on\('zoomstart', \(\) => \{ fogZoomAnimating = true; \}\)/);
+  assert.match(html, /map\.on\('zoom', \(\) => transformFogCanvasForZoom\(map\.getCenter\(\), map\.getZoom\(\)\)\)/);
+  assert.match(html, /function showFog\(\) \{\s*if \([^\n]*\) return;\s*positionFogCanvas\(\);/);
   assert.match(html, /zoomAnimationThreshold:\s*1/);
+});
+check('fog canvas follows the viewport and scales with the map like Leaflet renderers', () => {
+  const result = vm.runInContext(`(()=>{
+    const saved = {L: globalThis.L, map, fogCanvas, fogPadding, fogViewOffset, fogFrame, tab: AppState.currentTab};
+    const point = (x, y) => ({x, y,
+      add(o){ o = Array.isArray(o) ? {x:o[0], y:o[1]} : o; return point(x + o.x, y + o.y); },
+      subtract(o){ o = Array.isArray(o) ? {x:o[0], y:o[1]} : o; return point(x - o.x, y - o.y); },
+      multiplyBy(k){ return point(x * k, y * k); }, round(){ return point(Math.round(x), Math.round(y)); },
+      clone(){ return point(x, y); }});
+    const calls = [];
+    try {
+      L = {DomUtil: {setPosition: (el, p) => calls.push(['position', p.x, p.y]),
+        setTransform: (el, p, s) => calls.push(['transform', p.x, p.y, s])}};
+      // The map pane has been dragged 300px left and 100px up since the pixel origin was set.
+      map = {getZoom: () => 5, getZoomScale: (z, from) => 2 ** (z - from), getPixelOrigin: () => point(1000, 2000),
+        containerPointToLayerPoint: () => point(300, 100), latLngToLayerPoint: () => point(350, 160),
+        _getNewPixelOrigin: (center, zoom) => point(2400, 4300)};
+      fogCanvas = {style: {}}; fogPadding = {x: 800, y: 600}; AppState.currentTab = 'map';
+      positionFogCanvas();
+      const drawn = fogLayerPoint([0, 0]);
+      transformFogCanvasForZoom({lat: 0, lng: 0}, 6);
+      return {calls, offset: fogViewOffset, drawn: {x: drawn.x, y: drawn.y}};
+    } finally {
+      ({map, fogCanvas, fogPadding, fogViewOffset, fogFrame} = saved); globalThis.L = saved.L;
+      AppState.currentTab = saved.tab;
+    }
+  })()`, context);
+  const plain = JSON.parse(JSON.stringify(result));
+  assert.deepEqual(plain.offset, {x: 300, y: 100});
+  assert.deepEqual(plain.drawn, {x: 50, y: 60}, 'fog geometry is drawn relative to the current viewport');
+  assert.deepEqual(plain.calls[0], ['position', -500, -500], 'the overscan surrounds the dragged viewport');
+  // (topLeft + oldOrigin) * scale - newOrigin, matching L.Renderer#_updateTransform.
+  assert.deepEqual(plain.calls[1], ['transform', (-500 + 1000) * 2 - 2400, (-500 + 2000) * 2 - 4300, 2]);
 });
 check('unchanged fog canvas dimensions retain the bitmap and size changes release the backup', () => {
   const result = vm.runInContext(`(()=>{
@@ -3485,7 +3520,7 @@ check('fog canvas expands only when a zoom-out would otherwise expose its edges'
     assert.ok(operations.some(operation => operation[0] === 'snapshot'));
     assert.ok(operations.some(operation => operation[0] === 'fillRect'));
     assert.ok(operations.some(operation => operation[0] === 'drawImage'));
-    assert.match(html, /map\.on\('zoomanim', event => expandFogCanvasForZoom\(event\.zoom\)\)/);
+    assert.match(html, /map\.on\('zoomanim', event => \{\s*expandFogCanvasForZoom\(event\.zoom\);\s*transformFogCanvasForZoom\(event\.center, event\.zoom\);/);
     assert.match(html, /if \(fogCanvasExpandedForZoom\) \{\s*resizeFogCanvas\(\)/);
   } finally {
     context.document.createElement = originalCreateElement;
@@ -3496,7 +3531,7 @@ check('fog canvas expands only when a zoom-out would otherwise expose its edges'
     `, context);
   }
 });
-check('fog geometry uses Leaflet layer coordinates inside its map pane', () => {
+check('fog geometry uses Leaflet layer coordinates relative to the drawn viewport', () => {
   vm.runInContext('map.latLngToLayerPoint = () => ({ x: 123, y: 456 });', context);
   assert.equal(vm.runInContext('fogLayerPoint([0, 0]).x', context), 123);
   assert.equal(vm.runInContext('fogLayerPoint([0, 0]).y', context), 456);
