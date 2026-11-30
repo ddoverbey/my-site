@@ -218,7 +218,7 @@ check('passport loading displays an accessible animated dog and keeps nested loa
 check('Travel Ledger header is compact with no description beneath its title', () => {
   const header=html.slice(html.indexOf('<div id="tabContent-bucketlist"'),html.indexOf('<section id="bucketCityMatches"'));
   assert.ok(header.includes('>Checklist &amp; Catalog</h2>'));
-  assert.ok(header.includes('Travel Ledger · Search and track parks, cities, and destinations.'));
+  assert.ok(header.includes('Search and track parks, cities, and destinations.'));
   assert.ok(header.includes('grid-cols-1 sm:grid-cols-4'));
   assert.ok(header.includes('aria-label="Search destinations"'));
   assert.ok(header.includes('aria-label="Visit status"'));
@@ -280,7 +280,7 @@ check('character customization appears above the stage and progress summary', ()
 check('coupled local scripts use a shared release URL so cached old assets cannot break new HTML', () => {
   const sources = [...html.matchAll(/<script src="(\.\/[^"]+)"/g)].map(match => match[1]);
   assert.equal(sources.length, 10);
-  assert.ok(sources.every(source => source.endsWith('?v=20261130-biome-icons-v1')));
+  assert.ok(sources.every(source => source.endsWith('?v=20261130-release-v2')));
   assert.ok(sources.some(source => source.startsWith('./character-creator.js?')));
   assert.ok(sources.some(source => source.startsWith('./expedition-ui.js?')));
 });
@@ -2231,7 +2231,7 @@ await vm.runInContext('loadNpsCatalog()', context);
 await vm.runInContext('loadWorldwideCatalog()', context);
 check('app loads the complete snapshot without a player API key', () => {
   assert.equal(vm.runInContext('PARKS.length', context), 405 + internationalParks.length);
-  assert.ok(element('npsCatalogStatus').textContent.includes('405 official NPS'));
+  assert.ok(element('npsCatalogStatus').textContent.includes('405 U.S. National Park Service sites'));
 });
 vm.runInContext("AppState.pins = NpsCatalog.migratePins({ yellowstone: 'v' }); updateHud();", context);
 check('dynamic counters and multi-state stats', () => {
@@ -2350,7 +2350,7 @@ check('Biomédex and rare totals use the 14 real biome types', () => {
   assert.equal(element('biomeCompletionRatio').textContent, '2 / 14 Found');
   const biomedex = element('biomedexContainer').innerHTML;
   assert.equal(element('statRareTotal').textContent, 'of 3 rare+ biomes');
-  assert.ok(biomedex.includes('0.23% of classified biome land'));
+  assert.ok(biomedex.includes("0.23% of Earth's land"));
   assert.ok(biomedex.includes('data-rarity="epic"'));
   assert.ok(biomedex.includes('data-rarity="legendary"'));
   assert.ok(biomedex.includes('--rarity-color:#c084fc'));
@@ -2794,6 +2794,39 @@ await checkAsync('signup requires a unique username, stores it, and reports user
     element('authSignupPassword').value = originalSignupPassword;
     element('authErrorMsg').textContent = originalErrorText;
     element('authErrorMsg').classList.toggle('hidden', originalErrorHidden);
+  }
+});
+await checkAsync('saving public profile settings never writes to the clipboard', async () => {
+  const saved = vm.runInContext(`({ syncToCloud, isUsernameAvailable, cloudSession, viewOnly: AppState.viewOnly,
+    profile: JSON.stringify(publicProfile) })`, context);
+  const originalNavigator = context.navigator;
+  const clipboardWrites = [];
+  const originalExecCommand = context.document.execCommand;
+  const storedProfile = localStorage.getItem('cartovella_public_profile');
+  try {
+    context.navigator = { ...(originalNavigator || {}), clipboard: { writeText: async value => clipboardWrites.push(value) } };
+    context.document.execCommand = command => { clipboardWrites.push(command); return true; };
+    vm.runInContext(`syncToCloud = async () => true; isUsernameAvailable = async () => true;
+      cloudSession = { access_token: 'token', user: { id: 'me' } }; AppState.viewOnly = false;`, context);
+    element('profileUsername').value = 'quietsaver';
+    element('profileDisplayName').value = 'Quiet Saver';
+    element('profileVisibility').value = 'profile';
+    element('profileRouteMapBackground').value = 'parchment';
+    element('profileRouteMapColor').value = 'emerald';
+    await vm.runInContext('savePublicProfile()', context);
+    assert.equal(element('publicProfileStatus').textContent, 'Profile saved.');
+    assert.deepEqual(clipboardWrites, []);
+    assert.doesNotMatch(html, /Copy Share Link/);
+  } finally {
+    context.navigator = originalNavigator;
+    context.document.execCommand = originalExecCommand;
+    context.savedProfileState = saved;
+    vm.runInContext(`syncToCloud = savedProfileState.syncToCloud; isUsernameAvailable = savedProfileState.isUsernameAvailable;
+      cloudSession = savedProfileState.cloudSession; AppState.viewOnly = savedProfileState.viewOnly;
+      publicProfile = normalizePublicProfile(JSON.parse(savedProfileState.profile)); updatePublicProfileSettings();`, context);
+    delete context.savedProfileState;
+    if (storedProfile === null) localStorage.removeItem('cartovella_public_profile');
+    else localStorage.setItem('cartovella_public_profile', storedProfile);
   }
 });
 await checkAsync('Explorers’ Guild renders mocked public profiles and expedition stories', async () => {
@@ -3241,12 +3274,12 @@ element('bucketSearch').value = 'afghanistan';
 vm.runInContext('renderBucketListView()', context);
 check('international ledger searches countries and shows attributed source metadata', () => {
   assert.ok(element('bucketListGrid').innerHTML.includes('Band-e Amir'));
-  assert.ok(element('bucketListGrid').innerHTML.includes('Parks of the World'));
+  assert.ok(element('bucketListGrid').innerHTML.includes('Learn more'));
   assert.ok(!element('bucketListGrid').innerHTML.includes('Official NPS site'));
   assert.ok(element('bucketListGrid').innerHTML.includes('Established: 2009'));
   const popup = vm.runInContext("createPopupContent(PARKS.find(p => p.id === 'world-al-butrint'))", context);
   assert.ok(popup.includes('UNESCO World Heritage'));
-  assert.ok(popup.includes('Park information source'));
+  assert.ok(popup.includes('Learn more'));
 });
 context.fetch = async url => url.includes('worldwide') || url.includes('wikidata')
   ? { ok: false, status: 404 }
@@ -3257,7 +3290,7 @@ context.console = testConsole;
 check('international loading failures preserve NPS data and saved international records', () => {
   assert.equal(vm.runInContext('PARKS.length', context), actualSnapshot.total);
   assert.equal(vm.runInContext('AppState.pins.fiordland', context), 'v');
-  assert.ok(element('worldwideCatalogStatus').textContent.includes('unavailable'));
+  assert.ok(element('worldwideCatalogStatus').textContent.includes("couldn't load"));
 });
 context.fetch = async url => ({
   ok: true, json: async () => url.includes('wikidata') ? wikidata : url.includes('worldwide') ? worldwide : actualBiomes
@@ -3266,10 +3299,11 @@ await vm.runInContext('loadWorldwideCatalog();', context);
 await vm.runInContext('loadBiomeCatalog();', context);
 check('Wikidata destinations have distinct provenance and searchable country metadata', () => {
   const popup = vm.runInContext("createPopupContent(PARKS.find(p => p.name === 'Banff National Park'))", context);
-  assert.ok(popup.includes('Wikidata query'));
+  assert.ok(popup.includes('Learn more'));
+  assert.ok(!popup.includes('Wikidata query'));
   assert.ok(!popup.includes('Parks of the World'));
   assert.ok(!popup.includes('Official NPS site'));
-  assert.ok(element('wikidataCatalogStatus').textContent.includes('curated overlaps merged'));
+  assert.ok(element('worldwideCatalogStatus').textContent.includes('international parks loaded'));
 });
 vm.runInContext("AppState.pins = Object.fromEntries(PARKS.filter(p => p.intl && !p.countryCode).map(p => [p.id, 'v']));", context);
 check('unknown and non-country labels count as visits, never fabricated country credit', () => {
@@ -3282,7 +3316,7 @@ await vm.runInContext('loadWorldwideCatalog()', context);
 check('Wikidata failure retains curated parks and NPS while reporting partial coverage', () => {
   assert.equal(vm.runInContext('PARKS.length', context), actualSnapshot.total + 72);
   assert.equal(vm.runInContext('wikidataCatalogLoaded', context), false);
-  assert.ok(element('wikidataCatalogStatus').textContent.includes('unavailable'));
+  assert.ok(element('wikidataCatalogStatus').textContent.includes("couldn't load"));
   assert.ok(vm.runInContext("PARKS.some(p => p.id === 'fiordland')", context));
 });
 context.fetch = async url => url.includes('worldwide') ? { ok: false, status: 503 } :
@@ -3308,7 +3342,7 @@ check('biome fetch failures disable collection and bonuses, not park progress', 
   assert.equal(element('hudBiomesCount').textContent, '-- / 14');
   assert.equal(element('hudParksCount').textContent, `3 / ${actualSnapshot.total}`);
   assert.equal(vm.runInContext('calculateStats().biomesSet.size', context), 0);
-  assert.ok(element('biomeCatalogStatus').textContent.includes('disabled'));
+  assert.ok(element('biomeCatalogStatus').textContent.includes('unavailable'));
   assert.equal(element('toastTitle').textContent, 'Biome data unavailable');
 });
 context.fetch = async () => ({ ok: false, status: 404 });
@@ -3316,8 +3350,8 @@ context.console = { error() {} };
 await vm.runInContext('loadNpsCatalog()', context);
 context.console = testConsole;
 check('catalog failures are surfaced', () => {
-  assert.ok(element('npsCatalogStatus').textContent.includes('unavailable'));
-  assert.equal(element('toastTitle').textContent, 'NPS catalog unavailable');
+  assert.ok(element('npsCatalogStatus').textContent.includes("couldn't load"));
+  assert.equal(element('toastTitle').textContent, 'U.S. parks unavailable');
 });
 check('dataset status lives in Settings and the obsolete map legend is removed', () => {
   const settings = html.slice(html.indexOf('<details id="settingsMenu"'), html.indexOf('</details>'));
@@ -3389,7 +3423,7 @@ check('progressive oceans and water-only corridors use a cached combined land st
     'destinationCoordinate','isOceanCoordinate','oceanHasClearance','waterRoutePoints','punchWaterFogRoute']) {
     assert.ok(!html.includes(name));
   }
-  assert.ok(html.includes('rail and walking clear no route fog'));
+  assert.ok(html.includes("Rail and walking routes don't clear fog"));
 });
 vm.runInContext(`
   map = {
@@ -3682,8 +3716,8 @@ vm.runInContext('renderBucketListView()', context);
 check('custom ledger and popup show elevation, regions, source credits, and clearly labeled density estimates', () => {
   assert.ok(element('bucketListGrid').innerHTML.includes('Colosseum &lt;test&gt;'));
   assert.ok(element('bucketListGrid').innerHTML.includes('328 ft'));
-  assert.ok(element('bucketListGrid').innerHTML.includes('OSM rarity estimate'));
-  assert.ok(element('bucketListGrid').innerHTML.includes('not review-count popularity'));
+  assert.ok(element('bucketListGrid').innerHTML.includes('Rarity: '));
+  assert.ok(!element('bucketListGrid').innerHTML.includes('OSM data timestamp'));
   const popup = vm.runInContext('createPopupContent(customDestinations()[0])', context);
   assert.ok(popup.includes('OpenStreetMap contributors'));
   assert.ok(!popup.includes('Official NPS'));
@@ -3939,8 +3973,8 @@ check('dense route coverage is distance-sampled and cached by route', () => {
   context.denseCoverageRoute = Array.from({ length: 1000 }, (_, index) =>
     [39 + index * 0.00001, -105 + index * 0.00001]);
   const result = vm.runInContext(`(() => {
-    const first = routeFogCircles(denseCoverageRoute, 20);
-    return { count: first.length, reused: first === routeFogCircles(denseCoverageRoute, 20) };
+    const first = routeFogCenters(denseCoverageRoute, 20);
+    return { count: first.length, reused: first === routeFogCenters(denseCoverageRoute, 20) };
   })()`, context);
   assert.ok(result.count < 10);
   assert.equal(result.reused, true);
@@ -4047,8 +4081,8 @@ check('provider review metadata displays independently of OSM estimates and esca
   };
   const metadata = vm.runInContext('customLocationMetadata({...providerLocation,custom:true})', context);
   assert.ok(metadata.includes('10,001 reviews'));
-  assert.ok(metadata.includes('&lt;b&gt;Licensed provider&lt;/b&gt;'));
-  assert.ok(metadata.includes('&lt;script&gt;'));
+  assert.ok(!metadata.includes('<b>Licensed provider</b>'));
+  assert.ok(!metadata.includes('<script>'));
   assert.ok(!metadata.includes('mapped POI nodes'));
 });
 context.localStorage.setItem = (key, value) => { if (key === 'cartovella_state') savedJson = value; };
@@ -4211,8 +4245,8 @@ check('unappraised custom locations expose a name-and-location appraisal retry',
   };
   const markup = vm.runInContext('customLocationMetadata(rarityRetryFixture)', context);
   assert.ok(markup.includes('data-rarity-appraise-id="poi_spirit_falls"'));
-  assert.ok(markup.includes('Retry name-and-location appraisal'));
-  assert.ok(markup.includes('Uncharted · no matched place appraisal.'));
+  assert.ok(markup.includes('Check rarity again'));
+  assert.ok(markup.includes('Rarity: Uncharted'));
   const fallbackTier = vm.runInContext('CoordinateLookups.categoryForOpenData(3, null)', context);
   context.rarityRetryFixture.elevation = { meters: 129, feet: 423 };
   context.rarityRetryFixture.rarity = {
@@ -4223,7 +4257,7 @@ check('unappraised custom locations expose a name-and-location appraisal retry',
   };
   context.rarityRetryFixture.rarityTier = fallbackTier;
   const fallbackMarkup = vm.runInContext('customLocationMetadata(rarityRetryFixture)', context);
-  assert.ok(fallbackMarkup.includes('Retry name-and-location appraisal'));
+  assert.ok(fallbackMarkup.includes('Check rarity again'));
   delete context.rarityRetryFixture;
 });
 check('Cabinet of Curiosities sorts appraised visits by rarity and its chips filter tiers', () => {
@@ -5218,7 +5252,7 @@ check('profile flags use visited/lived countries only, sort alphabetically, dedu
     assert.ok(element('passportFlags').innerHTML.includes('France flag'));
     assert.ok(element('passportFlags').innerHTML.indexOf('France') < element('passportFlags').innerHTML.indexOf('United States'));
     assert.ok(html.includes('image-rendering: pixelated'));
-    assert.ok(html.includes('Pixel flags by DaFluffyPotato'));
+    assert.ok(html.includes('DaFluffyPotato'));
   } finally {
     vm.runInContext(`applyPassport(${saved})`, context);
   }

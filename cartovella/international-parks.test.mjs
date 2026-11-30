@@ -32,6 +32,26 @@ check('country labels, exact coordinates, stable IDs and Fiordland progress', ()
   assert.equal(parks.find(p => p.id === 'world-ac-green-mountain').country, 'Ascension Island');
   assert.deepEqual(catalog.normalizeParks([...records].reverse()).parks.map(p => p.id), parks.map(p => p.id));
 });
+check('atlas and catalog country spellings resolve to flag codes without changing park IDs', () => {
+  for (const [name, code] of [['Antigua and Barb.', 'AG'], ['Fr. Polynesia', 'PF'], ['Åland', 'AX'],
+    ['Hong Kong', 'HK'], ['Macao', 'MO'], ['Macedonia', 'MK'], ['Saint Lucia', 'LC'], ['South Korea', 'KR'],
+    ['Trinidad and Tobago', 'TT'], ['Wallis and Futuna Is.', 'WF'], ['S. Geo. and the Is.', 'GS'],
+    ['Saint Helena', 'SH'], ['West Bank', 'PS']]) {
+    assert.equal(catalog.countryCode(name), code, name);
+  }
+  assert.equal(catalog.countryCode('Somaliland'), null);
+  assert.equal(catalog.countryCode('N. Cyprus'), null);
+  const wikidata = catalog.normalizeWikidata(query).parks;
+  for (const [name, country, id] of [
+    ['Barranca del Cupatitzio National Park', 'Mexico', 'wiki-state-of-mexico_3Abarranca-del-cupatitzio'],
+    ['Ndere Island National Park', 'Kenya', 'wiki-country-unspecified_3Andere-island'],
+    ['Port Launay Marine National Park', 'Seychelles', 'wiki-country-unspecified_3Aport-launay-marine']
+  ]) {
+    const park = wikidata.find(item => item.name === name);
+    assert.equal(park.country, country, name);
+    assert.equal(park.id, id, `${name} keeps its saved-visit ID`);
+  }
+});
 check('no collision with NPS IDs and exactly one American Samoa in merged catalog', () => {
   const units = npsCatalog.normalizeParks(nps.data);
   const merged = [...units, ...parks];
@@ -99,14 +119,14 @@ check('query ordering never changes selected source points, IDs, merge or qualit
 });
 check('missing labels/countries and historic country duplicates remain explicit', () => {
   const missing = combined.parks.find(p => p.name === 'Ndere Island National Park');
-  assert.equal(missing.country, 'Country unspecified');
+  assert.equal(missing.country, 'Kenya');
   assert.ok(missing.warnings.some(note => note.includes('country label')));
   assert.ok(combined.parks.find(p => p.name === 'Q125993818').warnings.some(note => note.includes('label unavailable')));
   assert.equal(combined.parks.filter(p => p.name === 'Bayanaul National Park').length, 1);
   assert.ok(combined.parks.find(p => p.name === 'Bayanaul National Park').warnings.some(note => note.includes('Soviet Union')));
   assert.ok(combined.parks.find(p => p.name.includes('Barranca del Cupatitzio')).warnings.length);
   assert.deepEqual([...new Set(combined.parks.filter(p => !p.countryCode).map(p => p.country))].sort(),
-    ['Country unspecified', 'State of Mexico', 'West Bank']);
+    ['West Bank']);
   for (const [name, code] of [
     ['Bosnia and Herzegovina', 'BA'], ['Democratic Republic of the Congo', 'CD'],
     ['Republic of the Congo', 'CG'], ['Saint Kitts and Nevis', 'KN'], ['Myanmar', 'MM'],

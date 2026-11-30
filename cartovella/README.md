@@ -342,6 +342,11 @@ unlock individually when their corresponding national park has been visited.
 
 Stats stop resolving county biomes once every catalog biome is already collected. This
 avoids redundant polygon lookups when importing completionist or fully unlocked test passports.
+Outside travel edits, stats never sample an uncached county biome synchronously: missing county
+biomes are resolved in short slices and the UI refreshes once they land. Travel edits still resolve
+them immediately so new-biome achievement notifications stay exact. The Shroud Cleared and Global
+Land Explored percentages are rasterized in idle time and cached per travel state; route auras of
+25 km or less are painted as equal-area discs instead of spherical polygons.
 Passport imports prepare park geography in small batches, yielding between batches and showing
 progress before replacing the current records. Cloud sign-in, passport restore/import, and public
 Atlas loading show an animated dog with a live status message; long render steps yield to the browser
@@ -479,7 +484,18 @@ The app loads its catalog and compact geography snapshots from this directory. K
 
 Open **Settings > Credits & Data Sources** in Cartovella for the project story and current attribution
 for its APIs, geographic datasets, libraries, and art assets. The Credits panel does not add another
-main-navigation button.
+main-navigation button. Technical source names (geocoders, boundary datasets, ID schemes) live in
+Credits rather than beside inputs; the only inline attributions are the ones the providers require
+where their data appears: © OpenStreetMap contributors next to place search and OSM-derived results,
+Google Maps next to Google place data, and Esri imagery credit on the satellite maps.
+
+All art is made by Devon Overbey, by the creators listed in Credits, or by combining and adapting
+their assets.
+
+Country flags resolve through `InternationalParks.countryCode()`, which also accepts atlas and
+browser-specific spellings (for example “Antigua and Barb.” or “Hong Kong”). Somaliland and Northern
+Cyprus intentionally show the generic flag. Three Wikidata rows with a missing or subnational country
+label display a corrected country while keeping their original park IDs.
 
 Biome and political-boundary matching uses simplified geographic data and may be approximate near
 coasts or borders; mangrove matches use a separate detailed coastline layer. See the [repository README](../README.md) for

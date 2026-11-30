@@ -1691,14 +1691,16 @@ function renderTravelLogMiniMap(exp) {
     return;
   }
   const miniMap = L.map(`mini-map-${exp.id}`, {
-    zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
+    zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false,
     doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false
   });
+  miniMap.attributionControl?.setPrefix(false);
   travelLogMaps[exp.id] = miniMap;
   miniMap.cartovellaBounds = points.length > 1 ? L.latLngBounds(points) : null;
   miniMap.cartovellaCenter = points[0];
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19
+    maxZoom: 19,
+    attribution: '&copy; Esri'
   }).addTo(miniMap);
   if (hasPolyline) {
     displayLegs.forEach(leg => {

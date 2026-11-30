@@ -289,6 +289,13 @@
     .leaflet-zoom-anim #fogCanvasOverlay {
       transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1), opacity 0.5s ease;
     }
+    .leaflet-container .leaflet-control-attribution {
+      background: rgba(2, 6, 23, 0.65);
+      color: #94a3b8;
+      font-size: 9px;
+      line-height: 1.4;
+    }
+    .leaflet-container .leaflet-control-attribution a { color: #cbd5e1; }
     #settingsMenu summary { list-style: none; }
     #settingsMenu summary::-webkit-details-marker { display: none; }
     .header-icon {
@@ -646,11 +653,11 @@
             <span data-cartovella-icon="warning" data-icon-class="h-4 w-4" aria-hidden="true"></span> Reset All Progress
           </button>
           <div class="border-t border-slate-700 mt-2 px-4 pt-3 pb-1 text-[11px] text-slate-400" role="status" aria-live="polite">
-            <span id="npsCatalogStatus">Loading official NPS catalog...</span>
-            <p id="worldwideCatalogStatus" class="mt-2">Loading international park catalog...</p>
-            <p id="wikidataCatalogStatus" class="mt-2">Loading Wikidata park query...</p>
-            <p id="npsBoundaryStatus" class="mt-2">Loading NPS boundaries...</p>
-            <p id="coordinateGeographyStatus" class="mt-2">Loading custom-coordinate geography...</p>
+            <span id="npsCatalogStatus">Loading U.S. park sites…</span>
+            <p id="worldwideCatalogStatus" class="mt-2">Loading international parks…</p>
+            <p id="wikidataCatalogStatus" class="mt-2">Loading more international parks…</p>
+            <p id="npsBoundaryStatus" class="mt-2">Loading park boundaries…</p>
+            <p id="coordinateGeographyStatus" class="mt-2">Loading map regions…</p>
             <p id="savedCatalogStatus" class="hidden mt-2"></p>
             <button id="btnRetryNps" class="hidden mt-2 block text-amber-300 underline" type="button">Retry datasets</button>
           </div>
@@ -762,7 +769,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4 rpg-panel p-4 rounded-2xl">
           <div>
             <h2 class="cinzel text-lg font-bold text-amber-200">The Royal Cartography Records</h2>
-            <p id="scratchPoliticalHint" class="text-xs text-slate-400">Countries, US states, world states/provinces and county-equivalent districts: Unexplored → Visited → Wishlist → Transited → Lived → Unexplored. Your map choice overrides the displayed travel-derived tier without changing trip records. Visited, Transited and Lived county/district marks reveal that polygon in RPG fog.</p>
+            <p id="scratchPoliticalHint" class="text-xs text-slate-400">Click a place to change its status. This doesn't change your trips.</p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <div class="flex flex-wrap bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs" role="group" aria-label="Scratch Map dataset">
@@ -796,7 +803,7 @@
             <p class="text-[11px] text-slate-400">Scroll to zoom; drag to pan.</p>
             <button id="btnResetScratchCountyZoom" type="button" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700">Reset zoom</button>
           </div>
-          <p id="scratchCountySearchHint" class="text-[11px] text-slate-400">Choose a country or region, then search by county name or ID. Activate a result to cycle its status, just like clicking the map.</p>
+          <p id="scratchCountySearchHint" class="text-[11px] text-slate-400">Pick a country, then search for a county. Select a result to change its status.</p>
           <input id="scratchCountySearch" type="search" autocomplete="off" placeholder="County, district, country, or ID" aria-label="Find a county or district to mark" aria-controls="scratchCountyResults"
             class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-200">
           <ul id="scratchCountyResults" class="flex flex-wrap gap-2 max-h-60 overflow-y-auto" aria-label="Matching counties and districts"></ul>
@@ -810,7 +817,7 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 id="scratchMicroStatesTitle" class="cinzel text-sm font-bold text-amber-200">Micro-States &amp; Island Nations</h3>
-              <p class="text-[11px] text-slate-400">Too small for the world map. Click a pill to cycle status (same order as countries); hover or focus to locate it on the map. Search finds any nation.</p>
+              <p class="text-[11px] text-slate-400">Too small for the world map. Click one to change its status; hover to find it on the map.</p>
             </div>
             <input id="scratchNationSearch" type="search" autocomplete="off" placeholder="Find a nation, e.g. Monaco" aria-label="Find a nation to mark" aria-controls="scratchMicroStatesList"
               class="w-full sm:w-64 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-200 placeholder-slate-500">
@@ -889,7 +896,6 @@
                     <h3 id="passportFlagsTitle" class="text-sm font-semibold text-amber-200 mb-2">Countries explored</h3>
                     <ul id="passportFlags" class="passport-flags" aria-label="Visited and lived country flags"></ul>
                     <p id="passportFlagsEmpty" class="text-xs text-slate-400">Visit a country to collect its flag.</p>
-                    <p class="text-[10px] text-slate-500 mt-2">Pixel flags by DaFluffyPotato · Country codes: <a href="https://flaglog.com/country-codes" target="_blank" rel="noopener noreferrer" class="underline">Flaglog</a></p>
                   </section>
                   <section id="passportStatesSection" class="min-w-0 scroll-mt-4 rounded-xl border border-slate-700/60 bg-slate-950/50 p-3" aria-labelledby="passportStateFlagsTitle">
                     <h3 id="passportStateFlagsTitle" class="text-sm font-semibold text-amber-200 mb-2">US States explored</h3>
@@ -911,7 +917,7 @@
             </div>
           </div>
           <div class="relative z-10 mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-700/60 pt-4">
-            <p class="md:col-span-2 text-[10px] text-slate-400">Land percentages are area estimates on an equal-area atlas: explored land counts visited/lived political boundaries; shroud cleared counts land revealed by your fog shapes and routes. Ocean is excluded.</p>
+            <p class="md:col-span-2 text-[10px] text-slate-400">Land percentages are estimates and don't include oceans.</p>
           </div>
         </section>
 
@@ -940,7 +946,7 @@
           <button type="button" data-profile-scroll-target="biomedexContainer" aria-controls="biomedexContainer" aria-label="Jump to Biomedex" class="rpg-panel p-4 rounded-2xl text-center transition hover:ring-2 hover:ring-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
             <span class="text-[10px] uppercase text-slate-400 font-mono">Biomes Unlocked</span>
             <span class="block text-2xl font-bold font-mono text-teal-400 mt-1" id="statBiomes">0</span>
-            <span class="text-[10px] text-slate-500">of 14 terrestrial biomes</span>
+            <span class="text-[10px] text-slate-500">of 14 land biomes</span>
           </button>
           <button type="button" data-profile-scroll-target="biomedexContainer" aria-controls="biomedexContainer" aria-label="Jump to rare Biomedex entries" class="rpg-panel p-4 rounded-2xl text-center transition hover:ring-2 hover:ring-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
             <span class="text-[10px] uppercase text-cyan-300 font-mono rarity-glow-text" data-rarity="rare" style="--rarity-color:#22d3ee">Rare+ Biomes</span>
@@ -954,18 +960,11 @@
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="cinzel text-xl font-bold text-amber-200">Biomédex</h3>
-              <p class="text-xs text-slate-400">Collect 14 terrestrial biomes from logged stops and land routes</p>
+              <p class="text-xs text-slate-400">Collect all 14 land biomes by logging places and road trips. Rarer biomes cover less of Earth's land.</p>
             </div>
             <span class="text-xs font-mono text-amber-400 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30" id="biomeCompletionRatio">--/14 Found</span>
           </div>
-          <p class="text-xs text-slate-400 mb-3">
-            <a href="https://ecoregions.appspot.com/" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">RESOLVE Ecoregions 2017</a>
-            (updated WWF framework), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline">CC BY 4.0</a>.
-            Rarity by classified biome land area: Common 10%+, Uncommon 2–&lt;10%, Rare 0.5–&lt;2%,
-            Epic 0.25–&lt;0.5%, Legendary 0.1–&lt;0.25%, Mythic &lt;0.1%. Anomaly Seeker counts Rare and higher.
-            Point samples do not describe an entire park; oceans, rock/ice, and unclassified points earn no terrestrial biome.
-          </p>
-          <p id="biomeCatalogStatus" class="text-xs text-slate-400 mb-3" role="status" aria-live="polite">Loading ecoregion mappings...</p>
+          <p id="biomeCatalogStatus" class="text-xs text-slate-400 mb-3" role="status" aria-live="polite">Loading biomes…</p>
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3" id="biomedexContainer">
             <!-- Dynamically populated -->
           </div>
@@ -977,7 +976,7 @@
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
                 <h3 id="cabinetOfCuriositiesTitle" class="cinzel text-xl font-bold text-amber-200">Cabinet of Curiosities — Rare Discoveries</h3>
-                <p class="text-xs text-slate-400 mt-1">A field ledger of visited places, from uncharted quiet to well-traveled landmarks.</p>
+                <p class="text-xs text-slate-400 mt-1">Places you've visited, from hidden gems to famous landmarks.</p>
               </div>
               <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs">
                 <span class="text-slate-400">Appraised places <b id="rareDiscoveryTotal" class="ml-1 font-mono text-slate-100">0</b></span>
@@ -993,9 +992,7 @@
         <section id="passportAchievementsSection" class="scroll-mt-4 max-w-6xl mx-auto space-y-6 pb-20" aria-labelledby="achievementsTitle">
           <div class="rpg-panel p-6 rounded-2xl">
             <h2 id="achievementsTitle" class="cinzel text-xl font-bold text-amber-200">Achievements</h2>
-            <p class="text-xs text-slate-400 mt-2">Discover special milestones through your travels. Related milestones are grouped into expandable classes, with your highest earned tier shown in the class summary. Expanded tiers run highest to lowest, with an unearned capstone at the bottom. Hints appear at 85% completion and remain blurred until earned.</p>
-            <p class="text-xs text-slate-400 mt-2">Overnight stays are inferred from expedition dates. Same-day distance badges use only single-day expeditions, never undated pins or assumed dates on multi-day trips.</p>
-            <p class="text-xs text-slate-400 mt-2">Rarity reflects achievement difficulty, not stat bonuses. Earned badges appear on your Explorer Profile.</p>
+            <p class="text-xs text-slate-400 mt-2">Earn milestones as you travel. Open a class to see every tier; hints appear when you're close.</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2 mt-3 text-[10px] uppercase font-bold" aria-label="Achievement rarity levels">
               <span class="achievement-rarity" style="--rarity-color: #cbd5e1">Common</span>
               <span class="achievement-rarity" style="--rarity-color: #4ade80">Uncommon</span>
@@ -1052,7 +1049,7 @@
             <button id="btnRestoreDraftFromTravel" type="button" class="shrink-0 rounded-lg bg-sky-700 px-3 py-2 font-semibold">Restore unfinished trip</button>
           </div>
         </aside>
-        <p class="text-[11px] text-slate-500">Your passport is saved in this browser on this device. Export a backup regularly; browser storage limits vary.</p>
+        <p class="text-[11px] text-slate-500">Your passport is saved on this device. Sign in or export a backup to keep it safe.</p>
         <section id="travelGlobalRoutesPanel" class="hidden rpg-panel p-4 rounded-2xl space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div id="globalRoutesTransitLegend" class="flex flex-wrap items-center gap-2 text-[11px]">
@@ -1166,12 +1163,15 @@
             <li><a class="text-sky-300 underline" href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> and <a class="text-sky-300 underline" href="https://www.geoboundaries.org/" target="_blank" rel="noopener noreferrer">geoBoundaries</a> — geographic boundary datasets.</li>
             <li><a class="text-sky-300 underline" href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener noreferrer">Open-Meteo Elevation API</a> — elevation lookups.</li>
             <li><a class="text-sky-300 underline" href="https://photon.komoot.io/" target="_blank" rel="noopener noreferrer">Photon by Komoot</a> — place search and geocoding.</li>
-            <li><a class="text-sky-300 underline" href="https://overpass-api.de/" target="_blank" rel="noopener noreferrer">Overpass API</a> and <a class="text-sky-300 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> — mapped places, routing data, and map tiles.</li>
-            <li><a class="text-sky-300 underline" href="https://routing.openstreetmap.de/" target="_blank" rel="noopener noreferrer">OpenStreetMap routing service</a> — road and walking route geometry.</li>
-            <li><a class="text-sky-300 underline" href="https://www.esri.com/en-us/arcgis/products/arcgis-world-imagery/overview" target="_blank" rel="noopener noreferrer">Esri World Imagery</a> — travel-log map imagery.</li>
+            <li><a class="text-sky-300 underline" href="https://overpass-api.de/" target="_blank" rel="noopener noreferrer">Overpass API</a> and <a class="text-sky-300 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> — mapped places, routing data, and map tiles. Map data &copy; OpenStreetMap contributors, available under the Open Database License (ODbL).</li>
+            <li><a class="text-sky-300 underline" href="https://routing.openstreetmap.de/" target="_blank" rel="noopener noreferrer">OpenStreetMap routing service (FOSSGIS OSRM)</a> — road and walking route geometry.</li>
+            <li><a class="text-sky-300 underline" href="https://www.esri.com/en-us/arcgis/products/arcgis-world-imagery/overview" target="_blank" rel="noopener noreferrer">Esri World Imagery</a> — satellite map imagery. Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community.</li>
             <li><a class="text-sky-300 underline" href="https://supabase.com/" target="_blank" rel="noopener noreferrer">Supabase</a> — account authentication, cloud passports, public profiles, and shared data.</li>
             <li>Google Places may be used for rarity lookups when the optional Cartovella provider is configured.</li>
+            <li>U.S. county boundaries use Census FIPS codes; worldwide districts use geoBoundaries Admin-2 (ADM2) data. Natural Earth 1:10m boundaries supply micro-states and small territories.</li>
+            <li><a class="text-sky-300 underline" href="https://flaglog.com/country-codes" target="_blank" rel="noopener noreferrer">Flaglog</a> — country codes used to match flags.</li>
           </ul>
+          <p class="mt-3 text-xs leading-5 text-slate-400">Boundaries, biomes, and rarity are simplified estimates for the game—not survey, legal, or navigation data. Wikidata park classifications are not independently verified.</p>
         </section>
         <section aria-labelledby="creditsLibrariesTitle">
           <h3 id="creditsLibrariesTitle" class="font-bold text-amber-100">Libraries &amp; web tools</h3>
@@ -1179,6 +1179,7 @@
         </section>
         <section aria-labelledby="creditsArtTitle">
           <h3 id="creditsArtTitle" class="font-bold text-amber-100">Art &amp; assets</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-300">All art in Cartovella is made by Devon Overbey, by the creators listed below, or by combining and adapting their assets where the design needed it.</p>
           <ul class="mt-3 grid gap-x-6 gap-y-1 text-sm leading-6 text-slate-300 sm:grid-cols-2">
             <li>Modular Fantasy Cards Asset Pack — LyniaDesign</li>
             <li>Fireplace — Small sheet — Devs In Exile Studio</li>
@@ -1242,7 +1243,7 @@
         <div class="rpg-panel p-4 md:p-6 rounded-2xl space-y-3">
           <div>
             <h2 class="cinzel text-xl font-bold text-amber-200">Checklist &amp; Catalog</h2>
-            <p class="mt-1 text-xs text-slate-400">Travel Ledger · Search and track parks, cities, and destinations.</p>
+            <p class="mt-1 text-xs text-slate-400">Search and track parks, cities, and destinations.</p>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input type="text" id="bucketSearch" aria-label="Search destinations" placeholder="Search destinations..." class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400 w-full min-w-0">
@@ -1254,7 +1255,7 @@
               <option value="l">Lived / Home Base Only</option>
               <option value="un">Unexplored Only</option>
             </select>
-            <select id="bucketFilterType" aria-label="Destination type" aria-describedby="bucketTypeHint" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none w-full min-w-0">
+            <select id="bucketFilterType" aria-label="Destination type" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none w-full min-w-0">
               <option value="all">All Destination Types</option>
               <option value="parks">National Parks — Worldwide</option>
               <option value="cities">Cities &amp; Towns</option>
@@ -1285,14 +1286,13 @@
               <option value="Tourist Trap">Tourist Trap</option>
             </select>
           </div>
-          <p id="bucketTypeHint" class="text-[11px] text-slate-400">NPS filters use the official US catalog. International classifications may be unverified.</p>
           <p id="bucketResultsCount" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
         </div>
 
         <section id="bucketCityMatches" class="hidden rpg-panel rounded-xl p-4 space-y-3" aria-label="City and town search results">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="cinzel text-sm font-bold text-amber-200">City &amp; Town Matches</h3>
-            <span class="text-[10px] text-slate-500">Photon by Komoot · © OpenStreetMap contributors</span>
+            <span class="text-[10px] text-slate-500"><a class="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span>
           </div>
           <p id="bucketCityMatchesStatus" role="status" aria-live="polite" class="text-xs text-slate-400"></p>
           <div id="bucketCityMatchesList" class="space-y-2"></div>
@@ -1437,17 +1437,17 @@
         <p class="text-[11px] text-slate-400">Drag a stop by its grip to reorder your trip. Keyboard: focus the grip and use the up/down arrow keys. Each leg has its own transit type.</p>
         <ol id="expeditionStops" class="space-y-2 text-xs"></ol>
         <div class="flex flex-wrap items-center gap-2">
-          <button id="btnImportExpeditionRoute" type="button" class="rounded-lg bg-slate-800 border border-slate-600 px-3 py-2 text-xs">Import stops or tracks (.geojson / .kml)</button>
+          <button id="btnImportExpeditionRoute" type="button" class="rounded-lg bg-slate-800 border border-slate-600 px-3 py-2 text-xs">Import GPS files</button>
           <input id="expeditionFileInput" type="file" multiple accept=".geojson,.json,.kml,application/geo+json,application/vnd.google-earth.kml+xml" class="hidden">
           <span id="expeditionRouteFileStatus" role="status" aria-live="polite" class="text-xs text-slate-400">No route imported.</span>
           <button id="btnClearExpeditionRoute" type="button" class="hidden rounded-lg px-2 py-1 text-xs text-amber-200 underline">Clear track</button>
         </div>
-        <p class="text-[11px] text-slate-500">Select multiple GeoJSON/KML files in itinerary order to combine their stops and tracks. Adjacent duplicate stops are merged; matching tracks fill their legs. Any gaps between files remain as legs you can route in Cartovella by choosing a transit type. With no stops, connected track-only files create the itinerary.</p>
+        <p class="text-[11px] text-slate-500">Import GeoJSON or KML files from a GPS app. Select several at once, in trip order, to combine them.</p>
         <button id="btnPreviewExpedition" type="button" class="rounded-lg bg-sky-700 px-3 py-2 text-xs">Preview routes</button>
         <div id="expeditionRoutePreview" class="hidden h-52 w-full rounded-lg overflow-hidden" aria-label="Expedition route preview"></div>
         <p id="expeditionRouteSummary" class="text-xs text-slate-400"></p>
       </div>
-      <details class="text-[11px] text-slate-400"><summary>Map services &amp; privacy</summary>City and airport suggestions use Photon by Komoot; search text is sent as you type. Only driving and AWD endpoints are sent to the FOSSGIS routing service (OSRM). Imported GeoJSON/KML tracks are processed locally and are not sent to OSRM. Imported driving/AWD tracks clear land fog and award route counties. Each Water Transit expedition reduces ocean fog by 10 percentage points, down to 50% opacity (99% before the first trip). Water Transit and flight routes fully clear water within 100 miles (160.934 km) on either side of the logged route when the world atlas is loaded; unvisited land stays shrouded, and flight paths never clear land—only a small area around each flight's departure and arrival points. Water Transit, flight, rail, and walking routes award no intermediate counties; rail and walking clear no route fog. Without an imported track, these routes are dashed direct approximations. Elevations use Open-Meteo. © OpenStreetMap contributors.</details>
+      <details class="text-[11px] text-slate-400"><summary>How routes &amp; fog work</summary>Driving and off-road routes clear fog and count the counties you pass through. Flights clear only the area around each airport. Boat trips clear nearby ocean and thin the ocean fog. Rail and walking routes don't clear fog. Place searches and driving routes use online map services; imported files stay on your device. <a class="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</details>
       <p id="expeditionStatus" role="status" aria-live="polite" class="text-xs text-amber-200"></p>
       <div class="flex justify-end gap-2">
         <button id="btnCancelExpedition" type="button" class="rounded-lg bg-slate-800 px-4 py-2 text-sm">Cancel</button>
@@ -1535,7 +1535,7 @@
         <input id="customLocationCategory" maxlength="60" placeholder="e.g. waterfall" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2">
       </label>
       <p class="text-[11px] text-slate-400">Country Roads recognizes visited/lived locations categorized exactly as Blue Ridge Mountains or Shenandoah River (case-insensitive).</p>
-      <p class="text-[11px] text-slate-400">Simplified boundaries give approximate classifications. Rarity uses the configured provider, with a direct OSM fallback. Open-data scores estimate density, not review counts or verified popularity.</p>
+      <p class="text-[11px] text-slate-400">Region and rarity are estimates.</p>
       <p id="customLocationLookupStatus" role="status" aria-live="polite" class="text-xs text-amber-200"></p>
       <div class="flex justify-end gap-2">
         <button id="btnCancelCustomLocation" type="button" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">Cancel</button>
@@ -1616,7 +1616,7 @@
               </label>
               <fieldset class="space-y-2 rounded-lg border border-slate-700/70 bg-slate-900/50 p-3">
                 <legend class="px-1 text-xs font-semibold text-sky-200">Shared route map</legend>
-                <p class="text-[10px] text-slate-400">Used on your Guild map of every trip with shared route details. Routes are always solid.</p>
+                <p class="text-[10px] text-slate-400">Used for your route map in the Explorers' Guild.</p>
                 <div class="grid gap-3 sm:grid-cols-2">
                   <label class="block text-xs text-slate-300">Map background
                     <select id="profileRouteMapBackground" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100">
@@ -1638,7 +1638,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-3">
-            <button id="btnSavePublicProfile" type="button" class="w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 sm:w-auto">Save Visibility</button>
+            <button id="btnSavePublicProfile" type="button" class="w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 sm:w-auto">Save Profile</button>
             <p id="publicProfileStatus" class="text-[11px] text-slate-400" role="status" aria-live="polite"></p>
           </div>
         </section>
@@ -1704,15 +1704,15 @@
     </section>
   </div>
 
-  <script src="./nps-catalog.js?v=20261130-biome-icons-v1"></script>
-  <script src="./national-parks-scratch.js?v=20261130-biome-icons-v1"></script>
-  <script src="./international-parks.js?v=20261130-biome-icons-v1"></script>
-  <script src="./ecoregions.js?v=20261130-biome-icons-v1"></script>
-  <script src="./coordinate-lookups.js?v=20261130-biome-icons-v1"></script>
-  <script src="./micro-states.js?v=20261130-biome-icons-v1"></script>
-  <script src="./travel-ledger.js?v=20261130-biome-icons-v1"></script>
-  <script src="./character-creator.js?v=20261130-biome-icons-v1"></script>
-  <script src="./rarity-config.js?v=20261130-biome-icons-v1"></script>
+  <script src="./nps-catalog.js?v=20261130-release-v2"></script>
+  <script src="./national-parks-scratch.js?v=20261130-release-v2"></script>
+  <script src="./international-parks.js?v=20261130-release-v2"></script>
+  <script src="./ecoregions.js?v=20261130-release-v2"></script>
+  <script src="./coordinate-lookups.js?v=20261130-release-v2"></script>
+  <script src="./micro-states.js?v=20261130-release-v2"></script>
+  <script src="./travel-ledger.js?v=20261130-release-v2"></script>
+  <script src="./character-creator.js?v=20261130-release-v2"></script>
+  <script src="./rarity-config.js?v=20261130-release-v2"></script>
   <script>
     let BIOMES = Ecoregions.biomeDefinitions();
     let PARKS = [];
@@ -1741,25 +1741,25 @@
         PARKS = result.parks;
         BIOMES = result.biomes;
         biomeCatalogLoaded = true;
-        const mapped = PARKS.filter(p => p.biomeStatus === 'matched').length;
         const outdated = PARKS.filter(p => p.biomeStatus === 'mapping-outdated').length;
-        status.textContent = `${mapped}/${PARKS.length} destination points mapped. ${PARKS.length - mapped - outdated} have no terrestrial match.${outdated ? ` ${outdated} mappings need regeneration after a coordinate/catalog change.` : ''}`;
-        document.getElementById('btnRetryNps').classList.toggle('hidden', npsCatalogLoaded && worldwideCatalogLoaded && wikidataCatalogLoaded && !outdated);
-        if (outdated) showNotification('Ecoregion mappings outdated', 'The site owner must regenerate mappings for new or changed destination coordinates.', '⚠️');
+        status.textContent = '';
+        document.getElementById('btnRetryNps').classList.toggle('hidden', npsCatalogLoaded && worldwideCatalogLoaded && wikidataCatalogLoaded);
+        // Owner-only diagnostic: regenerate ecoregion-mapping.json after catalog coordinates change.
+        if (outdated) console.warn(`${outdated} biome mappings need regeneration after a coordinate or catalog change.`);
       } catch (error) {
         console.error('Failed to load ecoregion mappings', error);
-        status.textContent = 'Ecoregion mappings unavailable. Biome collection and biome XP are disabled until the data loads.';
+        status.textContent = 'Biomes are unavailable right now. Retry from Settings; your visits are safe.';
         document.getElementById('btnRetryNps').classList.remove('hidden');
         showNotification('Biome data unavailable', 'Retry loading the datasets. Park visits remain available.', '⚠️');
       }
     }
 
     function biomeLocationLabel(p) {
-      if (p.ecoregions?.length) return p.ecoregions.map(region => `${region.name} (${region.realm})`).join('; ');
-      if (p.biomeStatus === 'no-terrestrial-match') return 'No terrestrial ecoregion at this coordinate';
-      if (p.biomeStatus === 'missing-coordinates') return 'No coordinates for ecoregion mapping';
-      if (p.biomeStatus === 'mapping-outdated') return 'Ecoregion mapping needs refresh';
-      return 'Ecoregion data unavailable';
+      if (p.ecoregions?.length) return p.ecoregions.map(region => region.name).join('; ');
+      if (p.biomeStatus === 'no-terrestrial-match') return 'No land biome here';
+      if (p.biomeStatus === 'missing-coordinates') return 'Location not mapped';
+      if (p.biomeStatus === 'mapping-outdated') return 'Biome info updating';
+      return 'Biome info unavailable';
     }
 
     async function loadWorldwideCatalog() {
@@ -1768,39 +1768,39 @@
       wikidataCatalogLoaded = false;
       async function load(path, statusId, label, normalize) {
         const status = document.getElementById(statusId);
-        status.textContent = `Loading ${label}...`;
+        status.textContent = `Loading ${label}…`;
         try {
           const response = await fetch(path);
           if (!response.ok) throw new Error(`${label} request failed (HTTP ${response.status}).`);
           const result = normalize(await response.json());
-          status.textContent = `${result.parks.length} ${label} parks; ${result.excludedCount} U.S./territory rows excluded.${result.duplicateRowCount ? ` ${result.duplicateRowCount} repeated rows grouped.` : ''}`;
+          status.textContent = '';
           return result;
         } catch (error) {
           console.error(`Failed to load ${label}`, error);
-          status.textContent = `${label} unavailable. Saved records are retained; other sources remain available.`;
+          status.textContent = `Some ${label} couldn't load. Your saved places are safe.`;
           document.getElementById('btnRetryNps').classList.remove('hidden');
-          showNotification(`${label} unavailable`, 'Retry loading the datasets. Saved progress is retained.', '⚠️');
+          showNotification('Some parks unavailable', 'Retry from Settings. Your saved progress is safe.', '⚠️');
           return null;
         }
       }
       const [curated, wikidata] = await Promise.all([
-        load('./worldwide-national-parks.json', 'worldwideCatalogStatus', 'Parks of the World', InternationalParks.normalizeParks),
-        load('./wikidata-national-parks-query.json', 'wikidataCatalogStatus', 'Wikidata', InternationalParks.normalizeWikidata)
+        load('./worldwide-national-parks.json', 'worldwideCatalogStatus', 'international parks', InternationalParks.normalizeParks),
+        load('./wikidata-national-parks-query.json', 'wikidataCatalogStatus', 'additional international parks', InternationalParks.normalizeWikidata)
       ]);
       worldwideCatalogLoaded = curated !== null;
       wikidataCatalogLoaded = wikidata !== null;
       const merged = InternationalParks.mergeParks(curated?.parks || [], wikidata?.parks || []);
       PARKS = [...PARKS.filter(p => !p.intl), ...merged.parks];
-      if (wikidata) {
-        const warnings = merged.parks.filter(p => p.warnings.length).length;
-        document.getElementById('wikidataCatalogStatus').textContent += ` ${merged.matchedCount} curated overlaps merged; ${merged.parks.length} international destinations. ${warnings} entries have data-quality notes.`;
+      if (curated || wikidata) {
+        document.getElementById('worldwideCatalogStatus').textContent =
+          `${merged.parks.length.toLocaleString('en')} international parks loaded.`;
       }
     }
 
     async function loadNpsCatalog() {
       const status = document.getElementById('npsCatalogStatus');
       const retry = document.getElementById('btnRetryNps');
-      status.textContent = 'Loading official NPS catalog...';
+      status.textContent = 'Loading U.S. park sites…';
       retry.classList.add('hidden');
       try {
         const response = await fetch('./nps-parks.json');
@@ -1813,15 +1813,14 @@
         const units = NpsCatalog.normalizeParks(dataset.data);
         PARKS = [...units, ...PARKS.filter(p => p.intl)];
         npsCatalogLoaded = true;
-        const unmapped = units.filter(p => p.lat === null || p.lng === null).length;
-        status.textContent = `${units.length} official NPS listings loaded (snapshot ${dataset.fetchedAt.slice(0, 10)})${unmapped ? `; ${unmapped} without map coordinates` : ''}.`;
+        status.textContent = `${units.length} U.S. National Park Service sites loaded.`;
       } catch (error) {
         PARKS = PARKS.filter(p => p.intl);
         npsCatalogLoaded = false;
         console.error('Failed to load NPS catalog', error);
-        status.textContent = 'NPS catalog unavailable. NPS progress is temporarily unavailable; saved records are retained.';
+        status.textContent = "U.S. park sites couldn't load. Your saved places are safe.";
         retry.classList.remove('hidden');
-        showNotification('NPS catalog unavailable', 'Please retry. The site owner must generate and publish the NPS dataset if it is missing.', '⚠️');
+        showNotification('U.S. parks unavailable', 'Retry from Settings. Your saved progress is safe.', '⚠️');
       }
     }
 
@@ -3027,6 +3026,16 @@
 
     function commitLedger(change, { notifyProgress = true } = {}) {
       const previous = JSON.stringify(passportPayload());
+      // Progress notifications compare exact before/after stats, so county biomes resolve synchronously here.
+      countyBiomesDeferred = false;
+      try {
+        commitLedgerChange(change, previous, notifyProgress);
+      } finally {
+        countyBiomesDeferred = true;
+      }
+    }
+
+    function commitLedgerChange(change, previous, notifyProgress) {
       const previousStats = notifyProgress ? calculateStats() : null;
       let currentStats = null;
       const visitedBefore = new Set([
@@ -3437,15 +3446,19 @@
         usaRegionGeoJson, worldSubdivisionGeoJson, internationalCountyGeoJson, microStateGeoJson,
         npsBoundariesByCode];
       if (statsCache && statsCache.key === key && statsCache.photoCount === photoCount &&
+          !(statsCache.incomplete && !countyBiomesDeferred) &&
           datasets.every((dataset, index) => dataset === statsCache.datasets[index])) return statsCache.value;
+      countyBiomeStatsIncomplete = false;
       const value = computeStats();
-      statsCache = { key, datasets, photoCount, value };
+      statsCache = { key, datasets, photoCount, value, incomplete: countyBiomeStatsIncomplete };
       return value;
     }
 
+    let countyBiomeStatsIncomplete = false;
+
     let statsCache = null;
     let landMaskCache = null;
-    const routeFogCircleCache = new WeakMap();
+    const routeFogCenterCache = new WeakMap();
     const LAND_COVERAGE_WIDTH = 1440;
     const LAND_COVERAGE_HEIGHT = 720;
     const EARTH_RADIUS_KM = 6371.0088;
@@ -3522,18 +3535,16 @@
       return geometries;
     }
 
-    function routeFogCircles(route, radiusKm) {
+    // Circle centres spaced one radius apart along the route, as [lng, lat].
+    function routeFogCenters(route, radiusKm) {
       if (!Array.isArray(route) || route.length < 2) return [];
-      const cached = routeFogCircleCache.get(route);
-      if (cached?.radiusKm === radiusKm) return cached.circles;
+      const cached = routeFogCenterCache.get(route);
+      if (cached?.radiusKm === radiusKm) return cached.centers;
 
-      const circles = [];
+      const centers = [];
       const addCircle = (lat, lng) => {
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || !(radiusKm > 0)) return;
-        circles.push(d3.geoCircle()
-          .center([lng, lat])
-          .radius(radiusKm / EARTH_RADIUS_KM * 180 / Math.PI)
-          .precision(2)());
+        centers.push([lng, lat]);
       };
 
       let distanceSinceCircle = 0;
@@ -3573,8 +3584,27 @@
 
       const [lastLat, lastLng] = route[route.length - 1] || [];
       addCircle(lastLat, lastLng);
-      routeFogCircleCache.set(route, { radiusKm, circles });
-      return circles;
+      routeFogCenterCache.set(route, { radiusKm, centers });
+      return centers;
+    }
+
+    // Small auras cover at most a few pixels of the coverage raster. Equal Earth preserves area, so a disc
+    // with the circle's projected area replaces costly spherical polygon clipping.
+    const SMALL_COVERAGE_CIRCLE_KM = 25;
+    function paintSmallCoverageCircles(context, projection, circles) {
+      if (!circles.length) return;
+      const pixelsPerSteradian = d3.geoPath(projection).area({ type: 'Sphere' }) / (4 * Math.PI);
+      context.fillStyle = '#fff';
+      context.beginPath();
+      for (const [lng, lat, radiusKm] of circles) {
+        const point = projection([lng, lat]);
+        if (!point) continue;
+        const steradians = 2 * Math.PI * (1 - Math.cos(radiusKm / EARTH_RADIUS_KM));
+        const radius = Math.sqrt(pixelsPerSteradian * steradians / Math.PI);
+        context.moveTo(point[0] + radius, point[1]);
+        context.arc(point[0], point[1], radius, 0, 2 * Math.PI);
+      }
+      context.fill();
     }
 
     function landCoverageStats() {
@@ -3594,13 +3624,19 @@
 
       const clearedGeometries = [];
       const circleGeometries = [];
+      const smallCircles = [];
       const addCircle = (lat, lng, radiusKm) => {
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || !(radiusKm > 0)) return;
+        if (radiusKm <= SMALL_COVERAGE_CIRCLE_KM) {
+          smallCircles.push([lng, lat, radiusKm]);
+          return;
+        }
         circleGeometries.push(d3.geoCircle()
           .center([lng, lat])
           .radius(radiusKm / EARTH_RADIUS_KM * 180 / Math.PI)
           .precision(2)());
       };
+      const addRoute = route => routeFogCenters(route, 20).forEach(([lng, lat]) => addCircle(lat, lng, 20));
 
       if (AppState.homeBase) {
         addCircle(AppState.homeBase.lat, AppState.homeBase.lng, AppState.homeBase.radiusKm);
@@ -3642,14 +3678,10 @@
       AppState.expeditions.forEach(expedition => {
         TravelLedger.flightStops(expedition).forEach(([lat, lng]) =>
           addCircle(lat, lng, FLIGHT_STOP_FOG_RADIUS_KM));
-        TravelLedger.fogRoutes(expedition).forEach(route => {
-          routeFogCircles(route, 20).forEach(geometry => circleGeometries.push(geometry));
-        });
+        TravelLedger.fogRoutes(expedition).forEach(addRoute);
       });
       AppState.clearedPolygons.forEach(geometry => clearedGeometries.push(geometry));
-      AppState.routes.forEach(route => {
-        routeFogCircles(route, 20).forEach(geometry => circleGeometries.push(geometry));
-      });
+      AppState.routes.forEach(addRoute);
       clearedGeometries.push(...circleGeometries);
 
       const { context: clearedContext } = coverageCanvas();
@@ -3658,6 +3690,7 @@
         return { exploredPct: null, clearedPct: null };
       }
       paintCoverageGeometries(clearedContext, d3.geoPath(projection, clearedContext), clearedGeometries);
+      paintSmallCoverageCircles(clearedContext, projection, smallCircles);
       const clearedPixels = clearedContext.getImageData(
         0, 0, LAND_COVERAGE_WIDTH, LAND_COVERAGE_HEIGHT
       ).data;
@@ -3677,6 +3710,45 @@
         exploredPct: exploredLand / totalLand * 100,
         clearedPct: clearedLand / totalLand * 100
       };
+    }
+
+    // Land coverage rasterizes every travel geometry, so it refreshes in idle time instead of blocking
+    // startup and every stats recompute. Displays show the last value until the refresh lands.
+    let landCoverageCache = null;
+    let landCoverageIdle = null;
+
+    function landCoverageInputs() {
+      return [travelStateKey(), worldGeoJson, usaRegionGeoJson, worldSubdivisionGeoJson, microStateGeoJson,
+        countyGeoJson, internationalCountyGeoJson, coordinateIndexes, npsBoundariesByCode, PARKS, microStateCatalog];
+    }
+
+    function currentLandCoverage({ wait = false } = {}) {
+      const inputs = landCoverageInputs();
+      if (landCoverageCache?.inputs.every((input, index) => input === inputs[index])) return landCoverageCache.value;
+      if (wait) {
+        landCoverageCache = { inputs, value: landCoverageStats() };
+        return landCoverageCache.value;
+      }
+      scheduleLandCoverage();
+      return landCoverageCache?.value || { exploredPct: null, clearedPct: null };
+    }
+
+    function formatLandCoveragePct(value) {
+      return Number.isFinite(value) ? `${value.toFixed(4)}%` : '—';
+    }
+
+    function scheduleLandCoverage() {
+      if (landCoverageIdle !== null) return;
+      const run = () => {
+        landCoverageIdle = null;
+        const value = currentLandCoverage({ wait: true });
+        if (statsCache?.value) Object.assign(statsCache.value, value);
+        document.getElementById('hudClearedPct').textContent = formatLandCoveragePct(value.clearedPct);
+        document.getElementById('passportExploredPct').textContent = formatLandCoveragePct(value.exploredPct);
+      };
+      landCoverageIdle = typeof requestIdleCallback === 'function'
+        ? requestIdleCallback(run, { timeout: 3000 })
+        : setTimeout(run, 50);
     }
 
     const travelGeometryIds = new WeakMap();
@@ -3718,7 +3790,7 @@
       for (const [fips, status] of Object.entries(AppState.counties)) {
         if (biomeIds.every(id => biomesSet.has(id))) break;
         if (!TravelLedger.isVisited(status)) continue;
-        const biome = countyBiome(fips);
+        const biome = countyBiomeForStats(fips);
         if (biome) {
           biomesSet.add(biome);
           const sources = metadataProgress.biomePins[biome] ||
@@ -3809,7 +3881,7 @@
       const currentLevelBaseXp = xpThresholdForLevel(level);
       const levelProgressPct = Math.min(100, Math.max(0, ((xp - currentLevelBaseXp) / (nextLevelXp - currentLevelBaseXp)) * 100));
 
-      const landCoverage = landCoverageStats();
+      const landCoverage = currentLandCoverage();
 
       // Archetype classification
       const visitedLocations = [...visitedParks, ...visitedCustomLocations];
@@ -3985,10 +4057,12 @@
       const imageryUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
       const esriApiKey = typeof CartovellaConfig?.esriApiKey === 'string'
         ? CartovellaConfig.esriApiKey.trim() : '';
+      // Esri's terms require visible attribution for World Imagery.
       L.tileLayer(esriApiKey ? `${imageryUrl}?token=${encodeURIComponent(esriApiKey)}` : imageryUrl, {
         maxZoom: 19,
-        attribution: 'Tiles &copy; Esri'
+        attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics'
       }).addTo(map);
+      L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
 
 
       // Custom Zoom control in bottom right
@@ -5109,7 +5183,7 @@
             </div>
             <span class="text-xs px-2 py-0.5 rounded font-bold uppercase bg-slate-800 text-slate-300">${TravelLedger.labels[cur] || 'Unexplored'}</span>
           </div>
-          <p class="text-[11px] text-slate-400">Marking it clears a ${MicroStates.FOG_RADIUS_KM} km aura and counts toward World Nations. Boundary: Natural Earth 1:10m.</p>
+          <p class="text-[11px] text-slate-400">Marking it clears fog around it and counts toward World Nations.</p>
           <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-800 text-xs font-semibold">
             ${button('v', 'Visited', 'bg-emerald-600 hover:bg-emerald-500')}
             ${button('w', 'Wishlist', 'bg-pink-600 hover:bg-pink-500')}
@@ -5182,13 +5256,11 @@
     const locationRarityOrder = CoordinateLookups.RARITY_ORDER;
 
     function rarityAppraisalDetails(rarity) {
-      const provenance = rarity.reviewCount !== null
-        ? `${rarity.reviewCount.toLocaleString('en')} reviews`
-        : `Popularity score: ${rarity.popularityScore.toLocaleString('en')}`;
-      const highway = Number.isFinite(rarity.nearestHighwayKm)
-        ? ` · ${(rarity.nearestHighwayKm * 0.621371).toFixed(1)} mi from nearest highway`
-        : '';
-      return `${provenance}${highway}`;
+      return [
+        rarity.reviewCount !== null ? `${rarity.reviewCount.toLocaleString('en')} reviews` : '',
+        Number.isFinite(rarity.nearestHighwayKm)
+          ? `${(rarity.nearestHighwayKm * 0.621371).toFixed(1)} mi from nearest highway` : ''
+      ].filter(Boolean).join(' · ');
     }
 
     function showFieldAppraisal(location, rarity, key = location?.id) {
@@ -5197,7 +5269,7 @@
       fieldAppraisalsShown.add(key);
       const coins = CharacterCreator.rarityCoinReward(rarity.rarityTier);
       showNotification(`🔮 Field Appraisal: ${location.name}`,
-        `${rarity.rarityTier} · ${rarityAppraisalDetails(rarity)} · +${coins} Wayfarer Coins · +25 XP`,
+        [rarity.rarityTier, rarityAppraisalDetails(rarity), `+${coins} Wayfarer Coins`, '+25 XP'].filter(Boolean).join(' · '),
         '🔮');
     }
 
@@ -5411,7 +5483,7 @@
       const visible = cabinetRarityFilter === 'all'
         ? discoveries : discoveries.filter(item => item.rarityTier === cabinetRarityFilter);
       if (!discoveries.length) {
-        grid.innerHTML = '<p class="col-span-full rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-sm text-slate-400">Your cabinet is waiting for its first field appraisal. Visit or live in catalog parks, log custom coordinates, or save Photon cities to discover their rarity here.</p>';
+        grid.innerHTML = '<p class="col-span-full rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-sm text-slate-400">Your cabinet is empty. Visit parks, cities, or your own places to discover how rare they are.</p>';
         return;
       }
       if (!visible.length) {
@@ -5420,11 +5492,9 @@
       }
       grid.innerHTML = visible.map(item => {
         const rarity = item.rarity;
-        const provenance = rarity
+        const details = rarity
           ? rarityAppraisalDetails(rarity)
-          : item.visitorCount
-            ? `Catalog estimate · ${item.visitorCount.toLocaleString('en')} visitors`
-            : 'Catalog designation estimate';
+          : item.visitorCount ? `${item.visitorCount.toLocaleString('en')} visitors` : '';
         const coinReward = item.kind === 'park' ? 15 : CharacterCreator.rarityCoinReward(item.rarityTier);
         const rewardLabel = item.kind === 'park'
           ? `+${coinReward} Wayfarer Coins · park visit`
@@ -5435,7 +5505,7 @@
               <p class="text-[11px] text-slate-400">${escapeHtml(item.state || item.country || 'Location unavailable')}</p></div>
             ${rarityBadgeMarkup(item.rarityTier)}
           </div>
-          <p class="text-[11px] text-slate-400">${escapeHtml(provenance)}</p>
+          ${details ? `<p class="text-[11px] text-slate-400">${escapeHtml(details)}</p>` : ''}
           <div class="flex items-center justify-between gap-2">
             <span class="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] font-semibold text-amber-200">${rewardLabel}</span>
             <button type="button" data-rarity-discovery-kind="${item.kind}" data-rarity-discovery-id="${escapeHtml(item.id)}" data-rarity-discovery-name="${escapeHtml(item.name)}"
@@ -5498,7 +5568,7 @@
           </div>
           ${p.designation ? `<p class="text-xs text-amber-300">${escapeHtml(p.designation)}</p>` : ''}
           <p class="text-xs text-slate-300">${escapeHtml(p.desc || '')}</p>
-          ${p.url ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-300 underline">${p.intl ? 'Park information source' : 'Official NPS site'}</a>` : ''}
+          ${p.url ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-300 underline">${p.intl ? 'Learn more' : 'Official NPS site'}</a>` : ''}
           ${internationalMetadata(p)}
           ${customLocationMetadata(p)}
           ${p.activities?.length ? `<p class="text-[11px] text-slate-400">Activities: ${p.activities.map(escapeHtml).join(', ')}</p>` : ''}
@@ -5570,13 +5640,10 @@
       const details = [
         p.established ? `Established: ${p.established}` : '',
         p.areaKm2 !== null ? `Area: ${p.areaKm2.toLocaleString('en')} km²` : '',
-        p.visitorCount !== null ? `Visitors (source estimate): ${p.visitorCount.toLocaleString('en')}` : ''
+        p.visitorCount !== null ? `Visitors: ${p.visitorCount.toLocaleString('en')}` : ''
       ].filter(Boolean);
-      return `<p class="text-[11px] text-slate-400">${details.map(escapeHtml).join(' · ')}</p>
-        ${p.memberships.length ? `<p class="text-[11px] text-amber-300">${p.memberships.map(escapeHtml).join(' · ')}</p>` : ''}
-        <a href="${escapeHtml(p.source)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-sky-300 underline">${p.source === InternationalParks.wikidataSource ? 'Wikidata query (CC0; unverified park classification)' : 'Parks of the World (curated data)'}</a>
-        ${p.wikidataUrl ? `<a href="${escapeHtml(p.wikidataUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-sky-300 underline">Matched Wikidata query entry</a>` : ''}
-        ${(p.warnings || []).map(note => `<p class="text-[11px] text-amber-300">${escapeHtml(note)}</p>`).join('')}`;
+      return `${details.length ? `<p class="text-[11px] text-slate-400">${details.map(escapeHtml).join(' · ')}</p>` : ''}
+        ${p.memberships.length ? `<p class="text-[11px] text-amber-300">${p.memberships.map(escapeHtml).join(' · ')}</p>` : ''}`;
     }
 
     function updateHomeBaseMarker() {
@@ -5749,14 +5816,14 @@
     }
 
     // Computed on demand: resolving all ~3,200 counties up front blocked startup for many seconds.
-    function countyBiome(countyId) {
+    function countyBiome(countyId, indexes = coordinateIndexes) {
       if (Object.hasOwn(countyBiomeCache, countyId)) return countyBiomeCache[countyId];
       const feature = countyFeaturesById[countyId];
-      if (!feature || !coordinateIndexes?.ecoregions?.length) return null;
+      if (!feature || !indexes?.ecoregions?.length) return null;
       const normalized = CoordinateLookups.normalizeFeature(feature, d3.geoArea);
       if (CoordinateLookups.validSubdivisionId(countyId)) {
-        const predominant = CoordinateLookups.predominantBiome(normalized, coordinateIndexes.ecoregions, d3,
-          coordinateIndexes.mangroves);
+        const predominant = CoordinateLookups.predominantBiome(normalized, indexes.ecoregions, d3,
+          indexes.mangroves);
         if (predominant) {
           countyBiomeCache[countyId] = predominant;
           saveCountyBiomesSoon();
@@ -5764,15 +5831,71 @@
         }
       }
       const [lng, lat] = d3.geoCentroid(normalized);
-      let biomes = cachedBiomeAt(lat, lng);
+      let biomes = indexes === coordinateIndexes ? cachedBiomeAt(lat, lng)
+        : CoordinateLookups.biomeRegion(lat, lng, indexes.ecoregions, d3.geoContains, indexes.mangroves).biomes;
       if (!biomes.length) {
         const intersecting = CoordinateLookups.firstBoundaryIntersection(
-          normalized, coordinateIndexes.ecoregions, d3, coordinateIndexes.mangroves);
+          normalized, indexes.ecoregions, d3, indexes.mangroves);
         if (intersecting) biomes = [String(intersecting.properties.BIOME_NUM)];
       }
       countyBiomeCache[countyId] = biomes.length ? String(biomes[0]) : null;
       saveCountyBiomesSoon();
       return countyBiomeCache[countyId];
+    }
+
+    // Fills the county biome cache in short slices so the first stats pass after loading does not freeze the page.
+    async function warmCountyBiomes(indexes, isCurrent) {
+      let started = Date.now();
+      for (const [countyId, status] of Object.entries(AppState.counties)) {
+        if (!isCurrent()) return false;
+        if (!TravelLedger.isVisited(status) || Object.hasOwn(countyBiomeCache, countyId)) continue;
+        countyBiome(countyId, indexes);
+        if (Date.now() - started >= 8) {
+          await yieldToMain();
+          started = Date.now();
+        }
+      }
+      return isCurrent();
+    }
+
+    // Stats outside user edits never sample a county biome synchronously; misses are filled in slices,
+    // then the UI refreshes once. Edits keep exact results so new-biome achievements still notify.
+    let countyBiomesDeferred = true;
+    const pendingCountyBiomes = new Set();
+    let countyBiomeRefreshRunning = false;
+
+    function countyBiomeForStats(countyId) {
+      if (!countyBiomesDeferred || Object.hasOwn(countyBiomeCache, countyId) ||
+          !countyFeaturesById[countyId] || !coordinateIndexes?.ecoregions?.length) return countyBiome(countyId);
+      pendingCountyBiomes.add(countyId);
+      countyBiomeStatsIncomplete = true;
+      void refreshPendingCountyBiomes();
+      return null;
+    }
+
+    async function refreshPendingCountyBiomes() {
+      if (countyBiomeRefreshRunning) return;
+      countyBiomeRefreshRunning = true;
+      try {
+        await yieldToMain();
+        const indexes = coordinateIndexes;
+        let started = Date.now();
+        for (const countyId of pendingCountyBiomes) {
+          pendingCountyBiomes.delete(countyId);
+          if (indexes !== coordinateIndexes) return;
+          countyBiome(countyId, indexes);
+          if (Date.now() - started >= 8) {
+            await yieldToMain();
+            started = Date.now();
+          }
+        }
+        statsCache = null;
+        updateAllUI();
+      } catch (error) {
+        console.error('County biome refresh failed.', error);
+      } finally {
+        countyBiomeRefreshRunning = false;
+      }
     }
 
     let coordinateLoadId = 0;
@@ -5818,18 +5941,19 @@
           await yieldToMain();
           if (loadId !== coordinateLoadId) return;
         }
-        coordinateIndexes = indexes;
         restoreCountyBiomes(JSON.stringify([topology.metadata.source, topology.metadata.version,
           topology.metadata.sourceSha256, mangroveTopology.metadata.version, features.length,
           mangroveFeatures.length, countyGeoJson.length, worldSubdivisionGeoJson.length, worldAdmin2GeoJson.length]));
-        status.textContent = 'Custom-coordinate geography ready. Mangroves use detailed coastlines; other biomes use simplified polygons.';
+        if (!await warmCountyBiomes(indexes, () => loadId === coordinateLoadId)) return;
+        coordinateIndexes = indexes;
+        status.textContent = 'Map regions ready.';
         await preparePassportGeography(AppState);
         if (loadId !== coordinateLoadId) return;
         backfillSavedGeography();
         if (AppState.currentTab === 'travel') renderExpeditionHistory();
       } catch (error) {
         console.error('Failed to load coordinate geography', error);
-        status.textContent = 'Custom-coordinate geography unavailable. Retry datasets; existing visits remain available.';
+        status.textContent = "Map regions couldn't load. Retry from Settings; your visits are safe.";
         document.getElementById('btnRetryNps').classList.remove('hidden');
       }
     }
@@ -5850,10 +5974,10 @@
         if (!response.ok) throw new Error(`NPS boundaries request failed (HTTP ${response.status}).`);
         npsBoundariesByCode = CoordinateLookups.npsBoundaryIndex(await response.json(), topojson.feature);
         const mapped = PARKS.filter(p => !p.intl && npsBoundariesByCode[p.id]).length;
-        status.textContent = `${mapped} catalog listings have simplified NPS legislative boundaries. Other listings use point auras. Boundaries are not ownership or survey data.`;
+        status.textContent = `Park boundaries loaded for ${mapped} sites.`;
       } catch (error) {
         console.error('Failed to load NPS boundaries', error);
-        status.textContent = 'NPS boundaries unavailable; point auras remain active. Retry datasets.';
+        status.textContent = "Park boundaries couldn't load. Retry from Settings.";
         document.getElementById('btnRetryNps').classList.remove('hidden');
       }
     }
@@ -6066,44 +6190,34 @@
       const namedAppraisal = CoordinateLookups.isNameMatchedRarity(p.rarity, p.name);
       const appraisalButton = !AppState.viewOnly && !namedAppraisal
         ? `<button type="button" data-rarity-appraise-id="${escapeHtml(p.id)}"
-            class="text-[11px] text-sky-300 underline hover:text-sky-200">Retry name-and-location appraisal</button>`
+            class="text-[11px] text-sky-300 underline hover:text-sky-200">Check rarity again</button>`
         : '';
+      const regionNames = [...political.countries, ...political.states, ...political.counties.map(county => county.name)]
+        .filter(Boolean).join(' / ');
+      const osmAttribution = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">&copy; OpenStreetMap contributors</a>';
       if (!p.rarity) {
-        const elevation = Number.isFinite(p.elevationFt)
-          ? `Elevation: ${Math.round(p.elevationFt).toLocaleString('en')} ft.`
-          : 'Elevation not queried.';
-        const rarity = p.rarityTier
-          ? `${escapeHtml(p.rarityTier)} · no matched place appraisal.`
-          : 'No matched place appraisal.';
-        const cityRegions = p.source === 'Photon'
-          ? [...political.countries, ...political.states,
-            ...political.counties.map(county => `${county.name} (${county.id})`)].filter(Boolean).join(' / ')
-          : '';
-        const source = p.source === 'Photon'
-          ? 'Source: Photon by Komoot; © OpenStreetMap contributors.'
-          : 'No matching provider record has been saved yet.';
-        return `<p class="text-[11px] text-slate-400">${elevation} ${rarity} ${source}</p>
-          ${cityRegions ? `<p class="text-[11px] text-slate-400">${escapeHtml(cityRegions)}</p>` : ''}
+        const details = [
+          Number.isFinite(p.elevationFt) ? `Elevation: ${Math.round(p.elevationFt).toLocaleString('en')} ft` : '',
+          p.rarityTier ? `Rarity: ${p.rarityTier}` : ''
+        ].filter(Boolean).join(' · ');
+        return `${details ? `<p class="text-[11px] text-slate-400">${escapeHtml(details)}</p>` : ''}
+          ${p.source === 'Photon' && regionNames ? `<p class="text-[11px] text-slate-400">${escapeHtml(regionNames)}</p>` : ''}
+          ${p.source === 'Photon' ? `<p class="text-[11px] text-slate-400">${osmAttribution}</p>` : ''}
           ${appraisalButton}${category}`;
       }
       const rarity = CoordinateLookups.normalizeRarity(p.rarity, p.lat, p.lng);
-      const rarityDescription = rarity.method === 'osm-poi-density'
-        ? `OSM rarity estimate: ${escapeHtml(rarity.rarityTier)} (${rarity.popularityScore.toLocaleString('en')} mapped POI nodes within 5 km).`
-        : rarity.reviewCount === null
-          ? `Open-data rarity estimate: ${escapeHtml(rarity.rarityTier)} (popularity score: ${rarity.popularityScore.toLocaleString('en')}; no review count).`
-          : `Review-count rarity: ${escapeHtml(rarity.rarityTier)} (${rarity.reviewCount.toLocaleString('en')} reviews).`;
+      const rarityDescription = `Rarity: ${escapeHtml(rarity.rarityTier)}${rarity.reviewCount === null
+        ? '' : ` (${rarity.reviewCount.toLocaleString('en')} reviews)`}`;
+      // Google and OpenStreetMap terms require attribution wherever their place data is shown.
+      const attributions = [
+        /google/i.test(rarity.source) ? 'Place data: Google Maps' : '',
+        /openstreetmap/i.test(rarity.source) ? osmAttribution : ''
+      ].filter(Boolean).join(' · ');
       return `<div class="text-[11px] text-slate-400 space-y-1">
-        <p>Coordinates: ${p.lat}, ${p.lng}</p>
-        <p>Elevation: ${Math.round(p.elevation.meters).toLocaleString('en')} m / ${Math.round(p.elevation.feet).toLocaleString('en')} ft
-          (<a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">Open-Meteo</a>)</p>
-        <p>${escapeHtml([...political.countries, ...political.states, ...political.counties.map(county => `${county.name} (${county.id})`)].join(' / ') || 'No political polygon match')}</p>
+        <p>Elevation: ${Math.round(p.elevation.feet).toLocaleString('en')} ft (${Math.round(p.elevation.meters).toLocaleString('en')} m)</p>
+        ${regionNames ? `<p>${escapeHtml(regionNames)}</p>` : ''}
         <p>${rarityDescription}</p>
-        <p>${escapeHtml(rarity.placeName)}; sampled/matched at ${rarity.matchedLat}, ${rarity.matchedLng}${rarity.cached ? ' (cached)' : ''}.</p>
-        ${rarity.method === 'osm-poi-density' ? `<p>${rarity.nearestHighwayKm === null ? 'No mapped motorway/trunk detected within 5 km.' : `Nearest mapped motorway/trunk: ${rarity.nearestHighwayKm.toFixed(2)} km.`}</p>` : ''}
-        <p>Source: ${escapeHtml(rarity.source)}.</p>
-        ${rarity.reviewCount === null ? '<p>Density/popularity estimate, not review-count popularity.</p>' : ''}
-        ${rarity.source === 'OpenStreetMap contributors (ODbL)' ? '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">&copy; OpenStreetMap contributors (ODbL)</a>' : ''}
-        ${rarity.osmDataTimestamp ? `<p>OSM data timestamp: ${escapeHtml(rarity.osmDataTimestamp)}.</p>` : ''}
+        ${attributions ? `<p>${attributions}</p>` : ''}
       </div>${appraisalButton}${category}`;
     }
 
@@ -6155,7 +6269,7 @@
       const controls = [...document.getElementById('customLocationForm').querySelectorAll('input, select, button')];
       customLookupPending = true;
       controls.forEach(control => { control.disabled = true; });
-      status.textContent = 'Looking up elevation, region, and ecoregion...';
+      status.textContent = 'Looking up place details?';
       try {
         if (!name || !latText || !lngText) throw new Error('Enter a name and both coordinates.');
         const metadata = await CoordinateLookups.lookupCoordinate(Number(latText), Number(lngText), {
@@ -6828,7 +6942,7 @@
       } else {
         const statuses = microStateCatalog.map(entry => AppState.regions[entry.key]);
         statusLine.textContent = `${statuses.filter(TravelLedger.isVisited).length} / ${microStateCatalog.length} Visited/Lived · ` +
-          `${statuses.filter(value => value === 't').length} Transited. Boundaries: Natural Earth 1:10m.`;
+          `${statuses.filter(value => value === 't').length} Transited`;
       }
     }
 
@@ -6919,7 +7033,7 @@
       if (!query) {
         statusLine.textContent = subdivisions
           ? 'Type a subdivision, country, region, or ID to search.'
-          : 'Type a county, state name, or FIPS code to find a county.';
+          : 'Type a county or state name to find a county.';
         return;
       }
       const matches = scratchCountyMatches(query);
@@ -7129,8 +7243,7 @@
       document.getElementById('passportClassName').textContent = stats.cls;
       document.getElementById('passportTitleDesc').textContent = stats.titleDesc;
       document.getElementById('passportHomeText').textContent = AppState.homeBase ? AppState.homeBase.name : 'Unknown Hearth';
-      document.getElementById('passportExploredPct').textContent = Number.isFinite(stats.exploredPct)
-        ? `${stats.exploredPct.toFixed(4)}%` : '—';
+      document.getElementById('passportExploredPct').textContent = formatLandCoveragePct(stats.exploredPct);
 
       // Radar
       renderRadarChart(stats.archetypes);
@@ -7181,9 +7294,7 @@
             </span>
           </div>
           <h4 class="font-bold text-xs text-slate-200 mt-2">${info.name}</h4>
-          <p class="text-[10px] text-slate-400 mt-1">${info.areaShare === null ? 'Area data unavailable' : `${info.areaShare.toFixed(2)}% of classified biome land`}</p>
-          <p class="text-[10px] text-slate-400">+${info.xp} XP on first collection</p>
-          <p class="text-[10px] text-slate-400">${PARKS.filter(p => (p.biomes || []).includes(key)).length} mapped destinations in this catalog</p>
+          <p class="text-[10px] text-slate-400 mt-1">${info.areaShare === null ? '' : `${info.areaShare.toFixed(2)}% of Earth's land · `}+${info.xp} XP</p>
           <div class="text-[10px] text-slate-400 mt-0.5">
             ${isUnlocked ? '<span class="text-emerald-400">✓ Documented</span>' : 'Uncharted'}
           </div>
@@ -7958,7 +8069,7 @@
             <div class="flex flex-wrap items-center gap-2"><h4 class="font-bold text-sm text-slate-200"><button type="button" data-atlas-pin-kind="destination" data-atlas-pin-id="${escapeHtml(p.id)}" aria-label="View trips and details for ${escapeHtml(p.name)}" class="text-left hover:text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">${escapeHtml(p.name)}</button></h4>${rarityBadgeMarkup(p.rarityTier || p.rarity?.rarityTier)}</div>
             <p class="text-xs" style="color:${TravelLedger.colors[cur] || '#94a3b8'}">${TravelLedger.labels[cur] || 'Unexplored'}</p>
             ${p.designation ? `<p class="text-[11px] text-amber-300">${escapeHtml(p.designation)}</p>` : ''}
-            ${p.url ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-sky-300 underline">${p.intl ? 'Park information source' : 'Official NPS site'}</a>` : ''}
+            ${p.url ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-sky-300 underline">${p.intl ? 'Learn more' : 'Official NPS site'}</a>` : ''}
             ${internationalMetadata(p)}
             ${customLocationMetadata(p)}
             ${p.lat === null || p.lng === null ? '<p class="text-[11px] text-slate-400">Coordinates unavailable; list only</p>' : ''}
@@ -8044,15 +8155,14 @@
       const retainedStatus = document.getElementById('savedCatalogStatus');
       retainedStatus.classList.toggle('hidden', retainedCount === 0);
       retainedStatus.textContent = retainedCount
-        ? `${retainedCount} saved destination records are outside the loaded catalogs. Retained for export, but not counted in progress.`
+        ? `${retainedCount} saved destination${retainedCount === 1 ? " isn't" : "s aren't"} in the current park list. Kept in your passport, but not counted toward progress.`
         : '';
       document.getElementById('hudClassName').textContent = stats.cls;
       document.getElementById('hudLevel').textContent = stats.level;
       document.getElementById('hudXp').textContent = stats.xp;
       document.getElementById('hudNextXp').textContent = stats.nextLevelXp;
       document.getElementById('hudXpBar').style.width = `${stats.levelProgressPct}%`;
-      document.getElementById('hudClearedPct').textContent = Number.isFinite(stats.clearedPct)
-        ? `${stats.clearedPct.toFixed(4)}%` : '—';
+      document.getElementById('hudClearedPct').textContent = formatLandCoveragePct(stats.clearedPct);
       document.getElementById('hudParksCount').textContent = `${npsCatalogLoaded ? stats.usParksCount : '--'} / ${npsCatalogLoaded ? stats.npsTotal : '--'}`;
       document.getElementById('statNpsTotal').textContent = npsCatalogLoaded ? `of ${stats.npsTotal} NPS listings` : 'Catalog unavailable';
       document.getElementById('hudBiomesCount').textContent = `${biomeCatalogLoaded ? stats.biomesSet.size : '--'} / ${Object.keys(BIOMES).length}`;
@@ -8723,7 +8833,7 @@
     });
   </script>
 
-  <script src="./expedition-ui.js?v=20261130-biome-icons-v1"></script>
+  <script src="./expedition-ui.js?v=20261130-release-v2"></script>
   <script>
     function openHomeModal() {
       dismissPlaceSuggestions(true, true);
@@ -8894,7 +9004,7 @@
         async (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
-          status.textContent = 'Finding your city with Photon by Komoot…';
+          status.textContent = 'Finding your city…';
           let homeName = 'Home Sanctuary';
           let cityLookupError = null;
           try {
@@ -9763,6 +9873,8 @@
     }
 
     async function buildPublicSummaryStats(stats = calculateStats()) {
+      // Published summaries must not carry a land-coverage value still waiting for its idle refresh.
+      if (stats === statsCache?.value) Object.assign(stats, currentLandCoverage({ wait: true }));
       const character = CharacterCreator.normalizeCharacter(AppState.character);
       const selectedEquipment = new Set([
         character.top, character.bottoms, character.shoes, character.headwear, character.handItem,
@@ -9877,8 +9989,6 @@
       document.getElementById('profileVisibility').value = publicProfile.visibility;
       document.getElementById('profileRouteMapBackground').value = publicProfile.routeMapBackground;
       document.getElementById('profileRouteMapColor').value = publicProfile.routeMapColor;
-      document.getElementById('btnSavePublicProfile').textContent = publicProfile.visibility === 'none'
-        ? 'Save Visibility' : 'Save Visibility & Copy Share Link';
     }
 
     function currentShareUrl() {
@@ -9968,18 +10078,16 @@
           }
           throw new Error(syncMessage);
         }
-        const shareUrl = currentShareUrl();
-        if (shareUrl) {
-          await copyTextToClipboard(shareUrl);
-          status.textContent = 'Profile synced. Share link copied to the clipboard.';
-          showNotification('Public Profile Saved', 'Your profile settings are synced and the share link was copied.', '🌐');
+        if (publicProfile.visibility !== 'none') {
+          status.textContent = 'Profile saved.';
+          showNotification('Public Profile Saved', 'Your profile settings are saved.', '🌐');
         } else {
           status.textContent = 'Profile set to None and synced. No public profile or trip posts are visible.';
           showNotification('Profile Hidden', 'Your public profile and shared-trip posts are now hidden.', '🔒');
         }
       } catch (error) {
         console.error('Public profile save failed.', error);
-        status.textContent = `Profile save or link copy failed: ${error.message}`;
+        status.textContent = `Profile save failed: ${error.message}`;
       } finally {
         button.disabled = false;
       }
@@ -10706,10 +10814,6 @@
     }
     document.getElementById('btnAuthLogout').addEventListener('click', handleLogout);
     document.getElementById('btnSavePublicProfile').addEventListener('click', () => void savePublicProfile());
-    document.getElementById('profileVisibility').addEventListener('change', event => {
-      document.getElementById('btnSavePublicProfile').textContent = event.target.value === 'none'
-        ? 'Save Visibility' : 'Save Visibility & Copy Share Link';
-    });
     document.getElementById('btnManagePublicProfile').addEventListener('click', () => toggleAuthModal(true));
     document.getElementById('btnGuildExploreView').addEventListener('click', () => switchGuildView('explore'));
     document.getElementById('btnGuildDispatchesView').addEventListener('click', () => switchGuildView('dispatches'));

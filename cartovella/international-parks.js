@@ -94,6 +94,12 @@
   }
 
   let cachedCountryCodes = null;
+  // Wikidata rows whose country label is missing or names a subnational region.
+  const WIKIDATA_COUNTRY_CORRECTIONS = {
+    'Barranca del Cupatitzio National Park': 'MX',
+    'Ndere Island National Park': 'KE',
+    'Port Launay Marine National Park': 'SC'
+  };
   function countryCodeMap() {
     if (cachedCountryCodes) return cachedCountryCodes;
     const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
@@ -127,8 +133,25 @@
     return codes;
   }
 
+  // Atlas and catalog spellings that browser region names do not match (and vary by browser). Kept out of
+  // countryCodeMap so park IDs derived from source labels never change.
+  const DISPLAY_COUNTRY_ALIASES = {
+    'Åland': 'AX', 'Aland Islands': 'AX', 'Antigua and Barb.': 'AG', 'Antigua and Barbuda': 'AG',
+    'Fr. Polynesia': 'PF', 'French Polynesia': 'PF', 'Hong Kong': 'HK', 'Macao': 'MO', 'Macau': 'MO',
+    'Macedonia': 'MK', 'North Macedonia': 'MK', 'S. Geo. and the Is.': 'GS',
+    'South Georgia and the South Sandwich Islands': 'GS', 'Saint Helena': 'SH', 'Saint Lucia': 'LC',
+    'South Korea': 'KR', 'Republic of Korea': 'KR', 'North Korea': 'KP', 'Trinidad and Tobago': 'TT',
+    'Wallis and Futuna Is.': 'WF', 'Wallis and Futuna': 'WF', 'West Bank': 'PS', 'Gaza': 'PS',
+    'Saint Vincent and the Grenadines': 'VC', 'Saint Pierre and Miquelon': 'PM', 'Br. Indian Ocean Ter.': 'IO',
+    'eSwatini': 'SZ', 'Eswatini': 'SZ', 'Timor-Leste': 'TL', 'East Timor': 'TL'
+  };
+  let cachedDisplayCountryCodes = null;
+
   function countryCode(name) {
-    return countryCodeMap().get(nameKey(name)) || null;
+    const key = nameKey(name);
+    cachedDisplayCountryCodes ||= new Map(Object.entries(DISPLAY_COUNTRY_ALIASES)
+      .map(([alias, code]) => [nameKey(alias), code]));
+    return countryCodeMap().get(key) || cachedDisplayCountryCodes.get(key) || null;
   }
 
   function normalizeWikidata(records) {
@@ -152,10 +175,13 @@
           !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
         throw new Error(`Invalid Wikidata coordinates for ${name}.`);
       }
-      const country = countryCode ? names.of(countryCode) : countryLabel;
-      const key = `${countryCode || nameKey(country)}:${nameKey(name)}`;
+      const sourceCountry = countryCode ? names.of(countryCode) : countryLabel;
+      // The ID keeps the source label so saved visits stay attached; only the displayed country is corrected.
+      const key = `${countryCode || nameKey(sourceCountry)}:${nameKey(name)}`;
+      const correctedCode = countryCode || WIKIDATA_COUNTRY_CORRECTIONS[name] || null;
+      const country = correctedCode ? names.of(correctedCode) : sourceCountry;
       if (!nameKey(name)) throw new Error(`Invalid Wikidata name: ${name}.`);
-      if (!groups.has(key)) groups.set(key, { name, country, countryCode, points: [], rowCount: 0 });
+      if (!groups.has(key)) groups.set(key, { name, country, countryCode: correctedCode, sourceCountry, points: [], rowCount: 0 });
       const group = groups.get(key);
       if (name.localeCompare(group.name) < 0) group.name = name;
       group.rowCount++;
@@ -167,6 +193,9 @@
       const point = group.points[0];
       const warnings = [];
       if (!group.countryCode) warnings.push(`Unverified country label: ${group.country}.`);
+      if (group.countryCode && group.sourceCountry !== group.country) {
+        warnings.push(`Source country label "${group.sourceCountry}" corrected to ${group.country}.`);
+      }
       if (/^Q\d+$/.test(group.name)) warnings.push('Wikidata label unavailable; entity number retained.');
       if (nameKey(group.name) === 'national-park') warnings.push('Generic source label; park identity needs verification.');
       if (group.points.length > 1) warnings.push(`${group.points.length} source coordinates; deterministic first point used.`);
@@ -179,7 +208,7 @@
       return {
         id: legacyIds[key] || `wiki-${encodeURIComponent(key).replace(/%/g, '_')}`, name: group.name,
         country: group.country, countryCode: group.countryCode, intl: true, ...point,
-        desc: 'Wikidata query entry. Classification and current park status are not independently verified.',
+        desc: group.countryCode ? `Protected area in ${group.country}.` : 'Protected area.',
         url: /^Q\d+$/.test(group.name) ? `${wikidataSource}wiki/${group.name}` :
           `${wikidataSource}w/index.php?search=${encodeURIComponent(`${group.name} ${group.country}`)}`,
         source: wikidataSource, established: null, areaKm2: null, visitorCount: null, memberships: [],
