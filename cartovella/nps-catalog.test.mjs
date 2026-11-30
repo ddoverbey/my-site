@@ -488,12 +488,15 @@ check('reset all progress requires an unchecked confirmation checkbox before pro
     `, context);
   }
 });
-check('biome SVG emoji replacements are limited to supplied icons and preserve other emojis', () => {
+check('biome icons render from supplied SVG assets', () => {
   assert.equal(vm.runInContext("biomeIconMarkup('3')", context),
     '<img src="assets/icons/tropical-conifer-icon.svg" class="h-4 w-4 align-middle object-contain" alt="" aria-hidden="true">');
   assert.equal(vm.runInContext("biomeIconMarkup('3','h-4 w-4 shrink-0')", context),
     '<img src="assets/icons/tropical-conifer-icon.svg" class="h-4 w-4 shrink-0" alt="" aria-hidden="true">');
-  assert.equal(vm.runInContext("biomeIconMarkup('4')", context), '🌳');
+  assert.equal(vm.runInContext("biomeIconMarkup('4')", context),
+    '<img src="assets/icons/temperate-broadleaf-icon.svg" class="h-4 w-4 align-middle object-contain" alt="" aria-hidden="true">');
+  assert.equal(vm.runInContext("biomeIconMarkup('11')", context),
+    '<img src="assets/icons/tundra-icon-3.svg" class="h-4 w-4 align-middle object-contain" alt="" aria-hidden="true">');
   assert.equal(vm.runInContext("window.biomeIconMarkup === biomeIconMarkup", context), true);
   assert.match(expeditionUi, /window\.biomeIconMarkup\(id, 'h-4 w-4 shrink-0'\)/);
   assert.match(expeditionUi, /class="inline-flex items-start gap-1[^"]*"[^>]*>\$\{window\.biomeIconMarkup/);

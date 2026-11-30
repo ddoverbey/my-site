@@ -1706,11 +1706,11 @@
     let wikidataCatalogLoaded = false;
     let biomeCatalogLoaded = false;
     const escapeHtml = NpsCatalog.escapeHtml;
-    function biomeIconMarkup(id, className = 'h-4 w-4 align-middle object-contain', fallbackIcon = BIOMES[id]?.icon || '') {
+    function biomeIconMarkup(id, className = 'h-4 w-4 align-middle object-contain') {
       const asset = Ecoregions.biomeIconAsset(id);
       return asset
         ? `<img src="assets/icons/${asset}" class="${escapeHtml(className)}" alt="" aria-hidden="true">`
-        : escapeHtml(fallbackIcon);
+        : '';
     }
     window.biomeIconMarkup = biomeIconMarkup;
 
@@ -5385,9 +5385,9 @@
       if (PARKS.includes(p)) p = catalogDestinationWithRarity(p);
       const cur = destinationStatus(p);
       const biomeTags = (p.biomes || []).map(b => {
-        const info = BIOMES[b] || { name: b, icon: '🌿' };
+        const info = BIOMES[b] || { name: b };
         return `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200">
-          <span>${biomeIconMarkup(b, 'h-4 w-4 shrink-0', info.icon)}</span> ${info.name} (${info.rarity})
+          <span>${biomeIconMarkup(b, 'h-4 w-4 shrink-0')}</span> ${info.name} (${info.rarity})
         </span>`;
       }).join(' ');
 
