@@ -40,8 +40,14 @@ expeditions, track parks and regions, and earn achievements from your travel his
   the class summary, and keep an unearned capstone at the bottom. Single-tier achievements show their
   descriptions without a dropdown; rarity colors style labels and borders, while each achievement
   has its own background art palette. The full collection is part of the Explorer Profile character
-  sheet. International country milestones, including Terra Incognita, Globetrotter, and How????, share
-  one class.
+  sheet. International Explorer has seven milestones: Terra Incognita (2 countries, Uncommon),
+  Globetrotter (5, Uncommon), Passport Collector (10, Rare), World Citizen (25, Epic),
+  Half-Century Envoy (50, Legendary), Centurion of Nations (100, Legendary), and How????
+  (every World Atlas country/territory, Mythic). Biome Explorer has six milestones: Field Naturalist
+  (1 biome, Common), Junior Ecologist (3, Uncommon), Hemisphere Ecologist (7, Rare),
+  Biosphere Scholar (10, Epic), Almost There! (13, Legendary), and Gaia Wanderer (all 14, Mythic).
+  Existing travel progress counts immediately. The seven new milestones temporarily reuse themed
+  achievement images until dedicated artwork is supplied.
 - Waterfall achievements automatically recognize visited locations whose names or categories include
   “waterfall”; Focal Length counts photos saved to trip journals.
 

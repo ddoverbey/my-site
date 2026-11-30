@@ -2223,8 +2223,20 @@
         }]
       },
       {
+        id: 'fieldNaturalist', title: 'Field Naturalist', progress: s => s.biomesSet.size,
+        tiers: [{ goal: 1, title: 'Field Naturalist', desc: 'Log a location in 1 terrestrial biome' }]
+      },
+      {
         id: 'juniorEcologist', title: 'Junior Ecologist', progress: s => s.biomesSet.size,
         tiers: [{ goal: 3, title: 'Junior Ecologist', desc: 'Log locations in 3 different terrestrial biomes' }]
+      },
+      {
+        id: 'hemisphereEcologist', title: 'Hemisphere Ecologist', progress: s => s.biomesSet.size,
+        tiers: [{ goal: 7, title: 'Hemisphere Ecologist', desc: 'Log locations in 7 different terrestrial biomes' }]
+      },
+      {
+        id: 'biosphereScholar', title: 'Biosphere Scholar', progress: s => s.biomesSet.size,
+        tiers: [{ goal: 10, title: 'Biosphere Scholar', desc: 'Log locations in 10 different terrestrial biomes' }]
       },
       {
         id: 'almostThere', title: 'Almost There!', progress: s => s.biomesSet.size,
@@ -2262,6 +2274,22 @@
       {
         id: 'countries', title: 'Globetrotter', progress: s => s.countriesCount,
         tiers: [{ goal: 5, title: 'Globetrotter', desc: 'Log 5 different nations' }]
+      },
+      {
+        id: 'passportCollector', title: 'Passport Collector', progress: s => s.countriesCount,
+        tiers: [{ goal: 10, title: 'Passport Collector', desc: 'Log 10 different nations' }]
+      },
+      {
+        id: 'worldCitizen', title: 'World Citizen', progress: s => s.countriesCount,
+        tiers: [{ goal: 25, title: 'World Citizen', desc: 'Log 25 different nations' }]
+      },
+      {
+        id: 'halfCenturyEnvoy', title: 'Half-Century Envoy', progress: s => s.countriesCount,
+        tiers: [{ goal: 50, title: 'Half-Century Envoy', desc: 'Log 50 different nations' }]
+      },
+      {
+        id: 'centurionOfNations', title: 'Centurion of Nations', progress: s => s.countriesCount,
+        tiers: [{ goal: 100, title: 'Centurion of Nations', desc: 'Log 100 different nations' }]
       }
     ];
     ACHIEVEMENTS.push({
@@ -2339,14 +2367,21 @@
       grandVoyager: ['#4c1d95', ['epic']],
       americaTheBeautiful: ['#422006', ['legendary']],
       nps: ['#422006', ['mythic']],
+      fieldNaturalist: ['#334155', ['common']],
       juniorEcologist: ['#12352b', ['uncommon']],
+      hemisphereEcologist: ['#164e63', ['rare']],
+      biosphereScholar: ['#4c1d95', ['epic']],
       almostThere: ['#713f12', ['legendary']],
       gaiaWanderer: ['#2e1065', ['mythic']],
       rare_biomes: ['#164e63', ['rare']],
       statehopper: ['#064e3b', ['uncommon']],
       semiCentennial: ['#155e75', ['rare']],
       fiftyNifty: ['#78350f', ['legendary']],
-      countries: ['#164e63', ['rare']],
+      countries: ['#164e63', ['uncommon']],
+      passportCollector: ['#1e3a5f', ['rare']],
+      worldCitizen: ['#4c1d95', ['epic']],
+      halfCenturyEnvoy: ['#78350f', ['legendary']],
+      centurionOfNations: ['#422006', ['legendary']],
       waterfalls_1: ['#334155', ['common']],
       subterranean: ['#064e3b', ['uncommon']],
       thinAir: ['#1e3a5f', ['rare']],
@@ -2374,9 +2409,9 @@
         id: 'parkVisits', title: 'Park Explorer',
         achievementIds: ['firstSteps', 'trailblazer', 'masterRanger', 'grandVoyager', 'americaTheBeautiful', 'nps']
       },
-      { id: 'biomeCoverage', title: 'Biome Explorer', achievementIds: ['juniorEcologist', 'almostThere', 'gaiaWanderer'] },
+      { id: 'biomeCoverage', title: 'Biome Explorer', achievementIds: ['fieldNaturalist', 'juniorEcologist', 'hemisphereEcologist', 'biosphereScholar', 'almostThere', 'gaiaWanderer'] },
       { id: 'stateVisits', title: 'State Explorer', achievementIds: ['statehopper', 'semiCentennial', 'fiftyNifty'] },
-      { id: 'countryVisits', title: 'International Explorer', achievementIds: ['international', 'countries', 'worldAtlas'] },
+      { id: 'countryVisits', title: 'International Explorer', achievementIds: ['international', 'countries', 'passportCollector', 'worldCitizen', 'halfCenturyEnvoy', 'centurionOfNations', 'worldAtlas'] },
       { id: 'waterfalls', title: 'Waterfall Hunter', achievementIds: ['waterfalls_1'] }
     ];
     ACHIEVEMENTS.forEach(achievement => {
@@ -7295,6 +7330,14 @@
     }
 
     const ACHIEVEMENT_IMAGES = {
+      // Reuse themed badges until dedicated artwork is supplied for these milestones.
+      'Field Naturalist': 'junior-ecologist.png',
+      'Hemisphere Ecologist': 'junior-ecologist.png',
+      'Biosphere Scholar': 'gaia-wanderer.png',
+      'Passport Collector': 'globetrotter.png',
+      'World Citizen': 'globetrotter.png',
+      'Half-Century Envoy': 'globetrotter.png',
+      'Centurion of Nations': 'how.png',
       'Almost There!': 'almost-there.png',
       'America the Beautiful': 'america-the-beautiful.png',
       'Anomaly Seeker': 'anomaly-seeker.png',

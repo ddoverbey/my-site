@@ -4103,7 +4103,7 @@ check('single-tier achievement cards show unlocked descriptions and internationa
     ]) assert.ok(countryClass.includes(description));
     assert.deepEqual(Array.from(vm.runInContext(
       "ACHIEVEMENT_CLASS_GROUPS.find(group=>group.id==='countryVisits').achievementIds", context
-    )), ['international', 'countries', 'worldAtlas']);
+    )), ['international', 'countries', 'passportCollector', 'worldCitizen', 'halfCenturyEnvoy', 'centurionOfNations', 'worldAtlas']);
     const styledClasses = vm.runInContext(`Object.fromEntries(
       ACHIEVEMENT_CLASS_GROUPS.map(group => [group.id, group.achievementIds.map(id => {
         const achievement = ACHIEVEMENTS.find(item => item.id === id);
@@ -7503,7 +7503,7 @@ for (const [title, filename] of achievementImages) {
 const unmetAchievementData = await readFile(new URL(`./assets/achievements/${unmetAchievementImage}`, import.meta.url));
 assert.equal(unmetAchievementData.subarray(1, 4).toString(), 'PNG', 'shared locked artwork exists and is PNG');
 check('achievement artwork maps supplied badge images to tiers and has no emoji fallback', () => {
-  assert.equal(achievementImages.length, 35);
+  assert.equal(achievementImages.length, 42);
   for (const [title, filename] of achievementImages) {
     context.artworkTitle = title;
     const markup = vm.runInContext(`(()=>{
@@ -7628,7 +7628,7 @@ check('every achievement milestone has valid difficulty rarity and distinct artw
   assert.deepEqual(glowSizes, [8, 14, 20, 28, 36]);
   assert.deepEqual(Array.from(vm.runInContext(
     "ACHIEVEMENT_CLASS_GROUPS.find(group=>group.id==='countryVisits').achievementIds", context
-  )), ['international', 'countries', 'worldAtlas']);
+  )), ['international', 'countries', 'passportCollector', 'worldCitizen', 'halfCenturyEnvoy', 'centurionOfNations', 'worldAtlas']);
   assert.deepEqual(JSON.parse(vm.runInContext(`JSON.stringify(
     ['firstSteps','trailblazer','masterRanger','grandVoyager','americaTheBeautiful','nps']
       .map(id => ACHIEVEMENTS.find(achievement => achievement.id === id).background)
@@ -7644,6 +7644,39 @@ check('every achievement milestone has valid difficulty rarity and distinct artw
       `${classId} achievements have individual backgrounds`);
   }
   assert.equal(vm.runInContext("ACHIEVEMENTS.find(a=>a.id==='worldAtlas').tiers[0].title", context), 'How????');
+});
+check('country and biome milestones unlock at exact thresholds with the requested rarities', () => {
+  const groups = [
+    { id: 'countryVisits', field: 'countriesCount', milestones: [
+      ['international', 2, 'uncommon'], ['countries', 5, 'uncommon'],
+      ['passportCollector', 10, 'rare'], ['worldCitizen', 25, 'epic'],
+      ['halfCenturyEnvoy', 50, 'legendary'], ['centurionOfNations', 100, 'legendary'],
+      ['worldAtlas', 200, 'mythic']
+    ] },
+    { id: 'biomeCoverage', field: 'biomesSet', milestones: [
+      ['fieldNaturalist', 1, 'common'], ['juniorEcologist', 3, 'uncommon'],
+      ['hemisphereEcologist', 7, 'rare'], ['biosphereScholar', 10, 'epic'],
+      ['almostThere', 13, 'legendary'], ['gaiaWanderer', 14, 'mythic']
+    ] }
+  ];
+  for (const group of groups) {
+    assert.deepEqual(Array.from(vm.runInContext(
+      `ACHIEVEMENT_CLASS_GROUPS.find(group => group.id === '${group.id}').achievementIds`, context
+    )), group.milestones.map(([id]) => id));
+    for (const [id, goal, rarity] of group.milestones) {
+      for (const amount of [goal - 1, goal, goal + 1]) {
+        const result = JSON.parse(vm.runInContext(`JSON.stringify((() => {
+          const achievement = ACHIEVEMENTS.find(item => item.id === '${id}');
+          const tier = achievement.tiers[0];
+          const stats = { countriesCount: ${amount}, atlasCountriesCount: ${amount},
+            atlasCountriesTotal: 200, biomesSet: new Set(Array.from({length:${amount}}, (_, i) => String(i))) };
+          const target = typeof tier.goal === 'function' ? tier.goal(stats) : tier.goal;
+          return { target, rarity: tier.rarity, completed: achievement.progress(stats) >= target };
+        })())`, context));
+        assert.deepEqual(result, { target: goal, rarity, completed: amount >= goal }, `${id} at ${amount}`);
+      }
+    }
+  }
 });
 check('character badges include every earned milestone without duplication or stale awards', () => {
   const captured = [];
