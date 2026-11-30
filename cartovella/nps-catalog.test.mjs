@@ -9444,6 +9444,9 @@ check('Global Route Map renders country and expedition paths and toggles indepen
     assert.match(html, /<option value="parchment">Parchment<\/option>/);
     assert.match(html, /placeholder="Optional map title\.\.\."/);
     assert.match(html, /id="globalRoutesTransitLegend"/);
+    assert.match(html, /text-orange-500">● Drive<\/span>/);
+    assert.match(html, /text-cyan-400">● AWD<\/span>/);
+    assert.doesNotMatch(html, /● Drive\/AWD/);
 
     atlasStyle.value = 'parchment';
     atlasStyle.handlers.change({ currentTarget: atlasStyle });
