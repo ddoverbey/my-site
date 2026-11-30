@@ -3027,6 +3027,39 @@ await checkAsync('shared Guild stops can be saved to the Wishlist only with vali
       : `AppState.statusOverrides.pins.yell = ${JSON.stringify(originalOverride)}`, context);
   }
 });
+await checkAsync('leaving a public Atlas restores a large IndexedDB passport and stays read-only if it cannot', async () => {
+  const saved = vm.runInContext(`({ read: readPassportFromIndexedDb, passport: JSON.stringify(passportPayload()),
+    viewOnly: AppState.viewOnly, active: activePublicAtlasUsername, tab: AppState.currentTab })`, context);
+  const backend = localStorage.getItem('cartovella_state_backend');
+  try {
+    localStorage.setItem('cartovella_state_backend', 'indexeddb');
+    context.largeLocalPassport = JSON.stringify({ version: 2, pins: { yose: 'v' }, homeBase: null });
+    vm.runInContext(`readPassportFromIndexedDb = async () => largeLocalPassport;
+      applyPassport(migratePassport({ version: 2, pins: { zion: 'w' } }));
+      AppState.viewOnly = true; activePublicAtlasUsername = 'someone-else';`, context);
+    assert.equal(await vm.runInContext('returnToMyAtlas()', context), true);
+    assert.equal(vm.runInContext('AppState.pins.yose', context), 'v');
+    assert.equal(vm.runInContext('AppState.pins.zion', context), undefined);
+    assert.equal(vm.runInContext('AppState.viewOnly', context), false);
+
+    vm.runInContext(`readPassportFromIndexedDb = async () => null;
+      applyPassport(migratePassport({ version: 2, pins: { zion: 'w' } }));
+      AppState.viewOnly = true; activePublicAtlasUsername = 'someone-else';`, context);
+    assert.equal(await vm.runInContext('returnToMyAtlas()', context), false);
+    assert.equal(vm.runInContext('AppState.viewOnly', context), true, 'an unreadable large passport is never replaced');
+    assert.equal(vm.runInContext('AppState.pins.zion', context), 'w');
+  } finally {
+    if (backend === null) localStorage.removeItem('cartovella_state_backend');
+    else localStorage.setItem('cartovella_state_backend', backend);
+    context.savedReturnState = saved;
+    vm.runInContext(`readPassportFromIndexedDb = savedReturnState.read;
+      applyPassport(migratePassport(JSON.parse(savedReturnState.passport)));
+      AppState.viewOnly = savedReturnState.viewOnly; activePublicAtlasUsername = savedReturnState.active;
+      AppState.currentTab = savedReturnState.tab;`, context);
+    delete context.savedReturnState;
+    delete context.largeLocalPassport;
+  }
+});
 await checkAsync('clean ?u links load a read-only public Atlas without changing the local passport', async () => {
   const originalFetch = context.fetch;
   const originalLocation = context.window.location;
@@ -3176,7 +3209,7 @@ await checkAsync('Explorer-card links expose only the card and shared posts, the
       {id:'public-story',name:'A shared trip',detailsShared:true,startDate:'2026-10-01'}
     )`, context);
     assert.doesNotMatch(post, /data-guild-open-travel/);
-    vm.runInContext('returnToMyAtlas()', context);
+    await vm.runInContext('returnToMyAtlas()', context);
     assert.equal(vm.runInContext('profileOnlyView', context), false);
     assert.equal(vm.runInContext('AppState.viewOnly', context), false);
     assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(guildProfiles.map(profile => profile.username))', context)), ['local-explorer']);
@@ -7144,8 +7177,9 @@ check('saved Classic mode restores Travel Ledger, while every main-map entry ena
   element('rpgMapHud').classList = classList('hud');
   element('tabContent-map').classList = classList('map');
   element('tabContent-bucketlist').classList = classList('ledger');
+  const savedOnboarding = vm.runInContext('JSON.stringify(onboarding)', context);
   try {
-    vm.runInContext("map=null;applyPassport(migratePassport({mode:'classic'}));restoreModeView()", context);
+    vm.runInContext("map=null;onboarding={unlockedAll:true,chosenTools:[]};applyPassport(migratePassport({mode:'classic'}));restoreModeView()", context);
     assert.equal(vm.runInContext('AppState.currentTab', context), 'bucketlist');
     assert.equal(vm.runInContext('AppState.mode', context), 'classic');
     assert.equal(classes.get('body:mode-classic'), true);
@@ -7162,7 +7196,11 @@ check('saved Classic mode restores Travel Ledger, while every main-map entry ena
     vm.runInContext('applyPassport(migratePassport(JSON.parse(localStorage.getItem("cartovella_state"))));restoreModeView()', context);
     assert.equal(vm.runInContext('AppState.currentTab', context), 'map');
     assert.equal(vm.runInContext('AppState.mode', context), 'rpg');
+    vm.runInContext("onboarding={unlockedAll:false,chosenTools:[]};applyPassport(migratePassport({mode:'classic'}));restoreModeView()", context);
+    assert.equal(vm.runInContext('AppState.currentTab', context), 'map',
+      'a saved Classic mode never opens the Ledger before onboarding unlocks it');
   } finally {
+    vm.runInContext(`onboarding=${savedOnboarding}`, context);
     context.document.body.classList = originalBody;
     element('rpgMapHud').classList = originalHud;
     element('tabContent-map').classList = originalMap;
@@ -10071,5 +10109,78 @@ await checkAsync('a cloud passport arriving after an account switch never change
     vm.runInContext(`({cloudSession,cloudHydrated}=adversarialSaved);
       AppState.viewOnly=adversarialSaved.viewOnly;delete globalThis.adversarialSaved`, context);
   }
+});
+check('audit: locked primary tabs cannot be opened programmatically before onboarding unlocks them', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = { stats: calculateStats, onboarding, homeBase: AppState.homeBase, viewOnly: AppState.viewOnly,
+      tab: AppState.currentTab, profileOnlyView };
+    try {
+      calculateStats = () => ({ level: 1 });
+      onboarding = { unlockedAll: false, chosenTools: ['scratch'] };
+      AppState.homeBase = { name: 'Home', lat: 0, lng: 0, radiusKm: 30 };
+      AppState.viewOnly = false; profileOnlyView = false; AppState.currentTab = 'map';
+      const opened = ['bucketlist', 'travel', 'passport', 'guild'].map(tab => switchTab(tab));
+      return { opened, tab: AppState.currentTab, unlocked: [...unlockedPrimaryTabs(1)].sort(),
+        noHome: (AppState.homeBase = null, [...unlockedPrimaryTabs(1)]) };
+    } finally {
+      calculateStats = saved.stats; onboarding = saved.onboarding; AppState.homeBase = saved.homeBase;
+      AppState.viewOnly = saved.viewOnly; AppState.currentTab = saved.tab; profileOnlyView = saved.profileOnlyView;
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    opened: [false, false, false, false], tab: 'map', unlocked: ['map', 'scratch'], noHome: ['map']
+  });
+  assert.match(html, /if \(!switchTab\(AppState\.mode === 'classic' \? 'bucketlist' : 'map'\)\) switchTab\('map'\)/);
+});
+check('audit: Reset All Progress restores every passport field, including mode, overrides, and character coins', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = { passport: JSON.stringify(passportPayload()), save: saveState, location: globalThis.location,
+      onboarding };
+    let reloaded = false;
+    try {
+      saveState = () => {};
+      globalThis.location = { reload() { reloaded = true; } };
+      AppState.mode = 'classic';
+      AppState.parkRarity = { yose: { rarityTier: 'Tourist Trap' } };
+      AppState.statusOverrides = { pins: { yose: 'v' }, regions: {}, counties: {}, nationalParks: {} };
+      AppState.character = { ...CharacterCreator.normalizeCharacter(), coinsSpent: 999 };
+      AppState.extraPassportFields = { futureField: true };
+      resetAllProgress();
+      const mismatched = Object.entries(PASSPORT_FIELDS)
+        .filter(([field, createDefault]) => JSON.stringify(AppState[field]) !== JSON.stringify(createDefault()))
+        .map(([field]) => field);
+      return { mismatched, extra: AppState.extraPassportFields, reloaded };
+    } finally {
+      saveState = saved.save; globalThis.location = saved.location; onboarding = saved.onboarding;
+      applyPassport(migratePassport(JSON.parse(saved.passport)));
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { mismatched: [], extra: {}, reloaded: true });
+});
+check('audit: the central ledger commit refuses read-only passports without mutating them', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = { viewOnly: AppState.viewOnly, pins: JSON.stringify(AppState.pins) };
+    let changed = false;
+    try {
+      AppState.viewOnly = true;
+      try { commitLedger(() => { changed = true; AppState.pins.audit_view_only = 'v'; }); }
+      catch (error) { return { message: error.message, changed, pin: AppState.pins.audit_view_only ?? null }; }
+      return { message: null, changed };
+    } finally {
+      AppState.viewOnly = saved.viewOnly; AppState.pins = JSON.parse(saved.pins);
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    message: 'Shared passports are read-only.', changed: false, pin: null
+  });
+});
+check('audit: corrupt route coordinates never turn trip mileage or expedition XP into NaN', () => {
+  const miles = vm.runInContext('pathDistanceMiles([[40, -105], [null, null], [41, -105], [41, -104]])', context);
+  assert.ok(Number.isFinite(miles) && miles > 0);
+  const xp = vm.runInContext(`expeditionExperiencePoints({
+    routeStops: [{ coords: [40, -105] }, { coords: [Number.NaN, 0] }],
+    routeLegs: [{ mode: 'road', routeCoords: [] }]
+  })`, context);
+  assert.equal(xp, 5);
 });
 console.log(`${checks} checks passed.`);

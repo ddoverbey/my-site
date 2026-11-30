@@ -189,7 +189,11 @@ passports, when existing travel progress is found on load, when signing in to an
 existing passport, or after importing a `.json` passport. Existing travel progress includes logged
 travel, saved expeditions or custom places, or more than one visited country, state, or county.
 Onboarding state is saved locally under `cartovella_onboarding_v1` as `unlockedAll` and `chosenTools`;
-**Reset All Progress** clears it and restarts the flow.
+**Reset All Progress** clears it, returns every passport field (including map mode, rarity
+appraisals, status overrides, and the character with its spent Wayfarer Coins) to its default, and
+restarts the flow. Locked tabs cannot be opened programmatically either: `switchTab` enforces the same
+unlock rules as the navigation, so a saved Travel Ledger (Classic) mode falls back to the Map until
+the Ledger is unlocked.
 
 **America the Beautiful** is a Legendary achievement for visiting all 64 US National Parks.
 It uses the National Parks scratch-map ledger, including separate Sequoia and Kings Canyon

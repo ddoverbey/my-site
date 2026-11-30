@@ -1845,8 +1845,10 @@
       if (!Array.isArray(coordinates) || coordinates.length < 2) return 0;
       let miles = 0;
       for (let index = 1; index < coordinates.length; index++) {
-        const [fromLat, fromLng] = coordinates[index - 1];
-        const [toLat, toLng] = coordinates[index];
+        const [fromLat, fromLng] = coordinates[index - 1] || [];
+        const [toLat, toLng] = coordinates[index] || [];
+        // Corrupt or partial coordinates must not turn trip mileage and XP into NaN.
+        if (![fromLat, fromLng, toLat, toLng].every(Number.isFinite)) continue;
         miles += TravelLedger.distanceMiles(
           { lat: fromLat, lng: fromLng },
           { lat: toLat, lng: toLng }
@@ -3025,6 +3027,7 @@
     }
 
     function commitLedger(change, { notifyProgress = true } = {}) {
+      if (AppState.viewOnly) throw new Error('Shared passports are read-only.');
       const previous = JSON.stringify(passportPayload());
       // Progress notifications compare exact before/after stats, so county biomes resolve synchronously here.
       countyBiomesDeferred = false;
@@ -5408,7 +5411,8 @@
         return null;
       }
       const current = AppState.customPois.find(item => item.id === poiId);
-      if (!current) return null;
+      // The lookup is async; the explorer may have opened a read-only public Atlas meanwhile.
+      if (!current || AppState.viewOnly) return null;
       try {
         commitLedger(() => Object.assign(current, { rarity, rarityTier: rarity.rarityTier }));
       } catch (error) {
@@ -8229,6 +8233,7 @@
       const needsSecondChoice = onboarding.chosenTools.length < 2 && stats.level === 2;
       const shouldChoose = AppState.homeBase && !AppState.viewOnly && !onboarding.unlockedAll &&
         ((onboarding.chosenTools.length === 0 && stats.level < 3) || needsSecondChoice);
+      const wasHidden = modal.classList.contains('hidden');
       modal.classList.toggle('hidden', !shouldChoose);
       if (!shouldChoose) return;
 
@@ -8245,6 +8250,7 @@
           <span class="mt-3 block text-xs leading-5 text-slate-200">${feature.description}</span>
         </button>
       `).join('');
+      if (wasHidden) modalFocusableElements(modal)[0]?.focus?.();
     }
 
     function chooseFeatureTool(toolId) {
@@ -8316,18 +8322,7 @@
         }
       }
 
-      const unlockedTabs = new Set(['map']);
-      if (onboarding.unlockedAll || stats.level >= 4 || AppState.viewOnly) {
-        ['bucketlist', 'scratch', 'travel', 'passport', 'guild'].forEach(tab => unlockedTabs.add(tab));
-      } else if (AppState.homeBase && stats.level >= 3) {
-        ['bucketlist', 'scratch', 'travel', 'passport'].forEach(tab => unlockedTabs.add(tab));
-      } else if (AppState.homeBase) {
-        onboarding.chosenTools.forEach(tab => unlockedTabs.add(tab));
-      }
-      if (profileOnlyView) {
-        unlockedTabs.clear();
-        unlockedTabs.add('guild');
-      }
+      const unlockedTabs = unlockedPrimaryTabs(stats.level);
       document.querySelectorAll('#navTabs [data-tab]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.tab === AppState.currentTab));
         button.classList.toggle('hidden', !unlockedTabs.has(button.dataset.tab));
@@ -8339,8 +8334,28 @@
       renderFeatureChoiceModal(stats);
     }
 
+    // Single source of truth for progressive onboarding; navigation and switchTab both enforce it.
+    function unlockedPrimaryTabs(level = calculateStats().level) {
+      const unlockedTabs = new Set(['map']);
+      if (onboarding.unlockedAll || level >= 4 || AppState.viewOnly) {
+        ['bucketlist', 'scratch', 'travel', 'passport', 'guild'].forEach(tab => unlockedTabs.add(tab));
+      } else if (AppState.homeBase && level >= 3) {
+        ['bucketlist', 'scratch', 'travel', 'passport'].forEach(tab => unlockedTabs.add(tab));
+      } else if (AppState.homeBase) {
+        onboarding.chosenTools.forEach(tab => unlockedTabs.add(tab));
+      }
+      if (profileOnlyView) {
+        unlockedTabs.clear();
+        unlockedTabs.add('guild');
+      }
+      return unlockedTabs;
+    }
+
+    const PRIMARY_TABS = Object.freeze(['map', 'bucketlist', 'scratch', 'travel', 'passport', 'guild']);
+
     function switchTab(tabId) {
       if (profileOnlyView && tabId !== 'guild') return false;
+      if (PRIMARY_TABS.includes(tabId) && !unlockedPrimaryTabs().has(tabId)) return false;
       const profileSectionByTab = {
         questlines: 'passportQuestlinesSection',
         achievements: 'passportAchievementsSection'
@@ -8426,7 +8441,8 @@
       });
     });
     function restoreModeView() {
-      switchTab(AppState.mode === 'classic' ? 'bucketlist' : 'map');
+      // A saved Ledger (classic) mode must not open the Ledger before onboarding unlocks it.
+      if (!switchTab(AppState.mode === 'classic' ? 'bucketlist' : 'map')) switchTab('map');
       drawFogOfWar();
     }
 
@@ -8771,16 +8787,9 @@
     }
 
     function resetAllProgress() {
-      AppState.homeBase = null;
-      AppState.pins = {};
-      AppState.regions = {};
-      AppState.counties = {};
-      AppState.expeditions = [];
-      AppState.expeditionPromotions = {};
-      AppState.nationalParkScratch = {};
-      AppState.clearedPolygons = [];
-      AppState.routes = [];
-      AppState.customLocations = [];
+      // Restore every serialized passport field (mode, rarity, overrides, character coins) to its default.
+      Object.entries(PASSPORT_FIELDS).forEach(([field, createDefault]) => { AppState[field] = createDefault(); });
+      AppState.extraPassportFields = {};
       localStorage.removeItem(ONBOARDING_STORAGE_KEY);
       localStorage.removeItem(LEGACY_FEATURE_PROGRESS_STORAGE_KEY);
       onboarding = { unlockedAll: false, chosenTools: [] };
@@ -8835,19 +8844,55 @@
 
   <script src="./expedition-ui.js?v=20261130-release-v2"></script>
   <script>
+    const MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    function modalFocusableElements(modal) {
+      return [...(modal.querySelectorAll?.(MODAL_FOCUSABLE) || [])]
+        .filter(element => !element.closest?.('.hidden'));
+    }
+
+    // Keeps Tab focus inside an open aria-modal dialog.
+    function containModalFocus(modal) {
+      modal.addEventListener('keydown', event => {
+        if (event.key !== 'Tab' || modal.classList.contains('hidden')) return;
+        const controls = modalFocusableElements(modal);
+        if (!controls.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    }
+
+    let homeModalReturnFocus = null;
     function openHomeModal() {
       dismissPlaceSuggestions(true, true);
       document.getElementById('btnCloseHomeModal').classList.toggle('hidden',
         !AppState.homeBase && !cloudSession?.user && !AppState.viewOnly);
-      document.getElementById('homeBaseModal').classList.remove('hidden');
+      const modal = document.getElementById('homeBaseModal');
+      const wasHidden = modal.classList.contains('hidden');
+      modal.classList.remove('hidden');
+      if (wasHidden) {
+        homeModalReturnFocus = document.activeElement;
+        modalFocusableElements(modal)[0]?.focus?.();
+      }
     }
 
     function closeHomeModal({ allowWithoutHomeBase = false } = {}) {
       if (!AppState.homeBase && !cloudSession?.user && !AppState.viewOnly && !allowWithoutHomeBase) return false;
       dismissPlaceSuggestions(true, true);
       document.getElementById('homeBaseModal').classList.add('hidden');
+      if (homeModalReturnFocus?.isConnected) homeModalReturnFocus.focus?.();
+      homeModalReturnFocus = null;
       return true;
     }
+
+    containModalFocus(document.getElementById('homeBaseModal'));
+    containModalFocus(document.getElementById('toolUnlockModal'));
 
     document.getElementById('btnCloseHomeModal').addEventListener('click', closeHomeModal);
     document.getElementById('homeBaseModal').addEventListener('click', event => {
@@ -10481,7 +10526,7 @@
       } catch (error) {
         if (requestId !== publicAtlasRequestId) return false;
         console.error(`Could not load public Atlas for @${normalizedUsername}.`, error);
-        const localRestored = returnToMyAtlas();
+        const localRestored = await returnToMyAtlas();
         document.getElementById('guildStatus').textContent = error.message;
         showNotification(
           'Public Atlas unavailable',
@@ -10496,19 +10541,33 @@
       }
     }
 
-    function returnToMyAtlas() {
-      publicAtlasRequestId++;
+    // Reads the saved local passport from the same backend startup uses, so large IndexedDB passports
+    // are never replaced by an empty one when leaving a public Atlas.
+    async function readStoredLocalPassport() {
+      await passportStorageWriteQueue.catch(() => {});
+      if (localStorage.getItem(PASSPORT_STORAGE_BACKEND_KEY) === 'indexeddb') {
+        const stored = await readPassportFromIndexedDb();
+        if (stored === null) throw new Error('The saved browser database does not contain a passport.');
+        return migratePassport(JSON.parse(stored));
+      }
       const stored = localStorage.getItem(PASSPORT_STORAGE_KEY) ??
         LEGACY_PASSPORT_STORAGE_KEYS.map(key => localStorage.getItem(key)).find(value => value !== null);
+      return stored === undefined || stored === null
+        ? migratePassport({ version: 2 }) : migratePassport(JSON.parse(stored));
+    }
+
+    async function returnToMyAtlas() {
+      const requestId = ++publicAtlasRequestId;
+      let localPassport;
       try {
-        const localPassport = stored === undefined || stored === null
-          ? migratePassport({ version: 2 }) : migratePassport(JSON.parse(stored));
-        applyPassport(localPassport);
+        localPassport = await readStoredLocalPassport();
       } catch (error) {
         console.error('Could not restore the local Cartovella passport.', error);
         showNotification('Local Atlas unavailable', 'Your saved browser passport could not be restored; the public Atlas remains open.', '⚠️');
         return false;
       }
+      if (requestId !== publicAtlasRequestId) return false;
+      applyPassport(localPassport);
       activePublicAtlasUsername = null;
       AppState.viewOnly = false;
       restoreGuildDirectoryAfterProfileView();
@@ -10837,7 +10896,7 @@
         });
       }
     });
-    document.getElementById('btnExitPublicAtlas').addEventListener('click', returnToMyAtlas);
+    document.getElementById('btnExitPublicAtlas').addEventListener('click', () => void returnToMyAtlas());
     document.getElementById('btnForceCloudSync').addEventListener('click', handleForceCloudSync);
     document.getElementById('btnManualSave').addEventListener('click', () => {
       document.getElementById('settingsMenu').open = false;
