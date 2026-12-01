@@ -90,6 +90,18 @@ check('frame-only recoloring matches the full sheet and shares whole-sheet lumin
       assert.deepEqual(eyeFrame.data.subarray(y * 80 * 4, (y + 1) * 80 * 4),
         eyeSheet.data.subarray(y * 160 * 4, (y * 160 + 80) * 4));
     }
+    const recentPalette = { ...variant.palette, base: '#400000' };
+    for (let index = 0; index < characterCreator.SPRITE_VARIANT_CACHE_LIMIT + 12; index++) {
+      characterCreator.processSpriteVariant(source, {
+        ...variant, palette: { ...variant.palette, base: `#${(0x400001 + index).toString(16)}` }
+      }, true);
+      if (index % 4 === 0) characterCreator.processSpriteVariant(source, { ...variant, palette: recentPalette }, true);
+    }
+    assert.ok(characterCreator.spriteVariantCacheSize() <= characterCreator.SPRITE_VARIANT_CACHE_LIMIT,
+      'wardrobe browsing keeps a bounded number of recolored sprite canvases');
+    const recent = characterCreator.processSpriteVariant(source, { ...variant, palette: recentPalette }, true);
+    assert.strictEqual(characterCreator.processSpriteVariant(source, { ...variant, palette: recentPalette }, true), recent,
+      'recently used variants stay cached');
   } finally {
     if (previous === undefined) delete globalThis.OffscreenCanvas;
     else globalThis.OffscreenCanvas = previous;

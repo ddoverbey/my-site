@@ -351,6 +351,24 @@ biomes are resolved in short slices and the UI refreshes once they land. Travel 
 them immediately so new-biome achievement notifications stay exact. The Shroud Cleared and Global
 Land Explored percentages are rasterized in idle time and cached per travel state; route auras of
 25 km or less are painted as equal-area discs instead of spherical polygons.
+Coverage scratch canvases are released as soon as their alpha is read, and the cached land mask
+keeps one byte per pixel.
+
+Memory and rendering budgets:
+- Fog tiles are only re-rasterized when a fog input changes (travel state, park-scratch records, or a
+  loaded dataset); returning to the Map or other redundant redraws recomposite the cached tiles. The
+  tile cache keeps the current view plus 96 tiles on desktops, 32 on phones/tablets or ≤4 GB devices,
+  and 16 on ≤2 GB devices. Leaving the Map releases its half-resolution seed buffer and pending tile
+  work; memory-constrained devices also drop the tile cache.
+- Switching between the Map and Travel Ledger saves the view mode once, about 1.5 s later (or when
+  the page is hidden), without marking a travel edit or starting a cloud upload.
+- Catalog-park rarity is memoized per park until its saved rarity or the shared rarity cache changes.
+- The Cabinet of Curiosities renders 24 places at a time with a **Show more** button, and
+  below-the-fold Profile sections use `content-visibility: auto`.
+- World and United States scratch maps keep their projected paths between visits and only refresh
+  status colors and labels.
+- Planned route geometry (40 legs) and recolored character sprite sheets (48) use bounded
+  most-recently-used caches.
 Passport imports prepare park geography in small batches, yielding between batches and showing
 progress before replacing the current records. Cloud sign-in, passport restore/import, and public
 Atlas loading show an animated dog with a live status message; long render steps yield to the browser

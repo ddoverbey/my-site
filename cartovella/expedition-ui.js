@@ -12,6 +12,16 @@ let homeSearchVersion = 0;
 let homeSearchTimer = null;
 let expeditionReturnFocus = null;
 const expeditionRouteCache = new Map();
+// Routed legs can hold thousands of points; keep only recently planned legs for the session.
+const EXPEDITION_ROUTE_CACHE_LIMIT = 40;
+function rememberExpeditionRoute(key, route) {
+  expeditionRouteCache.delete(key);
+  expeditionRouteCache.set(key, route);
+  while (expeditionRouteCache.size > EXPEDITION_ROUTE_CACHE_LIMIT) {
+    expeditionRouteCache.delete(expeditionRouteCache.keys().next().value);
+  }
+  return route;
+}
 const DUPLICATE_IMPORTED_STOP_DISTANCE_KM = 0.05;
 let lastRouteRequest = 0;
 const EXPEDITION_DRAFT_DB = 'cartovella-local-recovery';
@@ -997,24 +1007,27 @@ async function previewExpeditionRoutes() {
         }
       } else if (mode === 'road' || mode === 'awd') {
         const key = JSON.stringify([mode, from.coords, to.coords]);
-        if (!expeditionRouteCache.has(key)) {
+        let roadRoute = expeditionRouteCache.get(key);
+        if (!roadRoute) {
           const wait = Math.max(0, 1100 - (Date.now() - lastRouteRequest));
           if (wait) await new Promise(resolve => setTimeout(resolve, wait));
           lastRouteRequest = Date.now();
-          expeditionRouteCache.set(key, await CoordinateLookups.lookupRoadRoute(from.coords, to.coords));
+          roadRoute = await CoordinateLookups.lookupRoadRoute(from.coords, to.coords);
         }
-        routeCoords = expeditionRouteCache.get(key).map(point => [...point]);
+        rememberExpeditionRoute(key, roadRoute);
+        routeCoords = roadRoute.map(point => [...point]);
         countyIds = CoordinateLookups.routeCountyIds(routeCoords, countyIndex, d3.geoContains);
         routeSource = 'routed';
       } else if (mode === 'foot') {
         const key = JSON.stringify([mode, from.coords, to.coords]);
+        let walkingRoute = expeditionRouteCache.get(key);
         if (!expeditionRouteCache.has(key)) {
           const wait = Math.max(0, 1100 - (Date.now() - lastRouteRequest));
           if (wait) await new Promise(resolve => setTimeout(resolve, wait));
           lastRouteRequest = Date.now();
-          expeditionRouteCache.set(key, await CoordinateLookups.lookupWalkingRoute(from.coords, to.coords));
+          walkingRoute = await CoordinateLookups.lookupWalkingRoute(from.coords, to.coords);
         }
-        const walkingRoute = expeditionRouteCache.get(key);
+        rememberExpeditionRoute(key, walkingRoute);
         routeCoords = walkingRoute?.map(point => [...point]) || [[...from.coords], [...to.coords]];
         routeSource = walkingRoute ? 'routed' : 'direct';
       } else if (['ferry', 'rail'].includes(mode)) routeCoords = [[...from.coords], [...to.coords]];
@@ -2093,6 +2106,9 @@ async function exportGlobalRoutesPng() {
     if (!context) throw new Error('Canvas rendering is unavailable in this browser.');
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     png = await canvasPngBlob(canvas);
+    // Release the ~11 MB export bitmap now rather than whenever the browser collects it.
+    canvas.width = 0;
+    canvas.height = 0;
   } finally {
     URL.revokeObjectURL(svgUrl);
   }
@@ -2571,13 +2587,14 @@ async function compressJournalPhoto(file) {
   }
   const url = URL.createObjectURL(file);
   const image = new Image();
+  let canvas = null;
   try {
     await new Promise((resolve, reject) => {
       image.onload = resolve;
       image.onerror = () => reject(new Error('This photo could not be read. Try exporting it as JPEG.'));
       image.src = url;
     });
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     const scale = Math.min(1, 960 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -2596,6 +2613,10 @@ async function compressJournalPhoto(file) {
     throw new Error('This photo is still too large after compression. Try a smaller or cropped image.');
   } finally {
     URL.revokeObjectURL(url);
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 }
 

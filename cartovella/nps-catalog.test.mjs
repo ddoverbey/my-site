@@ -5591,10 +5591,12 @@ check('journal saves are transactional, retain unsaved text on quota failure, an
   const originalImage = context.Image, originalURL = context.URL, create = context.document.createElement;
   let revoked = 0;
   const encodings = [];
+  const encodedSizes = [];
   const photo = 'data:image/jpeg;base64,YWJjZA==';
   const canvas = { getContext: () => ({ fillRect() {}, drawImage() {} }),
     toDataURL(type, quality) {
       encodings.push([type, quality]);
+      encodedSizes.push([this.width, this.height]);
       return quality > 0.65 ? 'x'.repeat(travelLedger.journalLimits.photoCharacters + 1) : photo;
     } };
   context.Image = class {
@@ -5607,8 +5609,9 @@ check('journal saves are transactional, retain unsaved text on quota failure, an
     const result = await vm.runInContext("compressJournalPhoto({type:'image/png',size:2000000})", context);
     check('photos are resized and recompressed locally with a bounded output and released object URLs', () => {
       assert.equal(result, photo);
-      assert.equal(canvas.width, 960);
-      assert.equal(canvas.height, 720);
+      assert.deepEqual(encodedSizes[0], [960, 720]);
+      assert.equal(canvas.width, 0, 'the compression canvas backing store is released');
+      assert.equal(canvas.height, 0);
       assert.deepEqual(encodings, [['image/jpeg', 0.8], ['image/jpeg', 0.65]]);
       assert.equal(revoked, 1);
     });
@@ -6309,6 +6312,7 @@ function scratchSelection(tag = 'svg', data = []) {
     select() { return scratchSelection(); },
     attr(name, value) { node.attrs[name] = typeof value === 'function' ? node.data.map(value) : value; return this; },
     selectAll() { return this; },
+    remove() { return this; },
     data(values) { node.data = values; scratchFeatures = values; return this; },
     join() { return this; },
     call(callback, ...args) { callback(this, ...args); return this; },
@@ -6364,6 +6368,19 @@ check('all three Scratch Map buttons select their datasets with synchronized act
     assert.ok(element(id).className.includes('bg-blue-600'));
   }
   assert.deepEqual(projectionCalls, ['world', 'usa', 'usa']);
+});
+check('perf: reopening an unchanged World or US scratch map reuses its projected paths but refreshes statuses', () => {
+  element('btnScratchWorld').handlers.click();
+  const projectionsBefore = projectionCalls.length;
+  generatedScratchPaths.length = 0;
+  vm.runInContext("AppState.regions={'c:Example Nation':'v'};renderScratchMap()", context);
+  assert.equal(projectionCalls.length, projectionsBefore, 'no re-fit when the dataset is unchanged');
+  assert.equal(generatedScratchPaths.length, 0, 'no path regeneration when the dataset is unchanged');
+  assert.match(html, /regionPaths\s*\n\s*\.attr\('stroke'/, 'status attributes are refreshed on reused paths');
+  vm.runInContext("worldGeoJson=[...worldGeoJson];AppState.regions={};renderScratchMap()", context);
+  assert.equal(projectionCalls.length, projectionsBefore + 1, 'a replaced dataset is re-projected');
+  element('btnScratchUsa').handlers.click();
+  element('btnScratchCounties').handlers.click();
 });
 check('county scratch view renders all four exact colors and noninteractive faint state mesh', () => {
   generatedScratchPaths.length = 0;
@@ -7188,6 +7205,7 @@ check('saved Classic mode restores Travel Ledger, while every main-map entry ena
     assert.equal(classes.get('ledger:hidden'), false);
     vm.runInContext("switchTab('map')", context);
     assert.equal(vm.runInContext('AppState.mode', context), 'rpg');
+    vm.runInContext('flushModeSave()', context);
     assert.equal(JSON.parse(savedJson).mode, 'rpg');
     assert.equal(classes.get('body:mode-classic'), false);
     assert.equal(classes.get('hud:hidden'), false);
@@ -8173,8 +8191,14 @@ check('fog tiles render the viewport first, fill overscan when idle, survive pan
     idle();
     assert.ok(tilesMade > madeBeforeIdle, 'missing tiles still fill in during idle time');
     vm.runInContext('delete fogCanvas.getContext', context);
-    const madeBeforeChange = tilesMade;
+    const madeBeforeNoop = tilesMade;
+    const versionBeforeNoop = vm.runInContext('fogTileVersion', context);
     vm.runInContext('drawFogOfWar()', context);
+    frame();
+    assert.equal(tilesMade - madeBeforeNoop, 0, 'an unchanged redraw reuses every rasterized tile');
+    assert.equal(vm.runInContext('fogTileVersion', context), versionBeforeNoop);
+    const madeBeforeChange = tilesMade;
+    vm.runInContext("AppState.pins['fog-signature-change'] = 'v'; drawFogOfWar()", context);
     frame();
     assert.equal(tilesMade - madeBeforeChange, 4, 'a data change re-renders the visible tiles');
     assert.equal(vm.runInContext('tileSaved.sceneCalls',context),2,'data changes invalidate scene derivation');
@@ -8186,7 +8210,7 @@ check('fog tiles render the viewport first, fill overscan when idle, survive pan
       ({map,fogCtx,fogPadding,PARKS,worldGeoJson}=tileSaved);Object.assign(AppState,tileSaved.state);
       prepareFogScene=tileSaved.prepareFogScene;fogSceneCache=null;
       fogCanvas.width=tileSaved.w;fogCanvas.height=tileSaved.h;fogTiles.clear();fogTileQueue=[];fogTileIdle=null;
-      fogComposite=null;fogDrawFrame=null;delete globalThis.tileSaved;
+      fogComposite=null;fogDrawFrame=null;fogInputsSignature=null;delete globalThis.tileSaved;
     `, context);
   }
 });
@@ -10182,5 +10206,121 @@ check('audit: corrupt route coordinates never turn trip mileage or expedition XP
     routeLegs: [{ mode: 'road', routeCoords: [] }]
   })`, context);
   assert.equal(xp, 5);
+});
+check('perf: catalog rarity is memoized per park and invalidated by saved rarity or rarity-cache writes', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = { parks: PARKS, parkRarity: AppState.parkRarity, lookup: CoordinateLookups.catalogParkRarity };
+    let lookups = 0;
+    try {
+      const park = { id: 'memo-park', name: 'Memo Park', designation: 'National Park', lat: 40, lng: -105 };
+      PARKS = [park];
+      AppState.parkRarity = {};
+      CoordinateLookups.catalogParkRarity = (...args) => { lookups++; return saved.lookup(...args); };
+      for (let i = 0; i < 50; i++) destinationRarityTier(park);
+      const afterRepeat = lookups;
+      coordinateRarityStorage().setItem('cartovella_rarity_memo_probe', '1');
+      coordinateRarityStorage().removeItem('cartovella_rarity_memo_probe');
+      destinationRarityTier(park);
+      const afterWrite = lookups;
+      AppState.parkRarity = { 'memo-park': { rarityTier: 'Hidden Gem' } };
+      const tier = destinationRarityTier(park);
+      return { afterRepeat, afterWrite, final: lookups, tier, outsider: destinationRarityTier({ rarityTier: 'Deep Cut' }) };
+    } finally {
+      PARKS = saved.parks; AppState.parkRarity = saved.parkRarity; CoordinateLookups.catalogParkRarity = saved.lookup;
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    afterRepeat: 1, afterWrite: 2, final: 3, tier: 'Hidden Gem', outsider: 'Deep Cut'
+  });
+});
+check('perf: Map/Ledger switches defer one non-edit save and never schedule a cloud upload', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = { save: saveState, sync: scheduleCloudSync, mode: AppState.mode };
+    const saves = [];
+    let syncs = 0;
+    try {
+      saveState = options => saves.push(options);
+      persistModeSoon(); persistModeSoon(); persistModeSoon();
+      const beforeFlush = saves.length;
+      flushModeSave(); flushModeSave();
+      return { beforeFlush, saves: saves.length, recordEdit: saves[0]?.recordEdit };
+    } finally {
+      saveState = saved.save; AppState.mode = saved.mode;
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { beforeFlush: 0, saves: 1, recordEdit: false });
+  assert.match(html, /if \(recordEdit && cloudHydrated && !AppState\.viewOnly\) scheduleCloudSync\(\);\s*\n\s*\} catch/,
+    'non-edit localStorage saves do not upload to the cloud');
+  assert.doesNotMatch(html, /AppState\.mode = '(?:rpg|classic)';\s*\n\s*saveState\(\);/);
+});
+check('perf: fog tile memory follows the device budget and is released when leaving the map', () => {
+  const budgets = [[2, 16], [4, 32], [8, 96]].map(([deviceMemory, expected]) => {
+    const saved = context.navigator;
+    try {
+      context.navigator = { userAgent: 'Desktop', maxTouchPoints: 0, deviceMemory };
+      return [vm.runInContext('fogTileLimit(4)', context), vm.runInContext('fogTileLimit(140)', context), expected];
+    } finally { context.navigator = saved; }
+  });
+  for (const [limit, perViewLimit, expected] of budgets) {
+    assert.equal(limit, expected);
+    assert.equal(perViewLimit, 140, 'the current view is never evicted');
+  }
+  const savedNavigator = context.navigator;
+  try {
+    context.navigator = { userAgent: 'iPhone', maxTouchPoints: 5, deviceMemory: 4 };
+    const released = vm.runInContext(`(() => {
+      fogBackup = { width: 10, height: 10 };
+      fogTiles.set('1:0:0', {}); fogTileQueue = [{ key: 'queued' }];
+      releaseFogMemory();
+      return { backup: fogBackup, tiles: fogTiles.size, queue: fogTileQueue.length };
+    })()`, context);
+    assert.deepEqual(JSON.parse(JSON.stringify(released)), { backup: null, tiles: 0, queue: 0 });
+  } finally { context.navigator = savedNavigator; }
+  assert.match(html, /if \(AppState\.currentTab === 'map' && tabId !== 'map'\) releaseFogMemory\(\);/);
+  assert.match(html, /const FOG_BACKUP_SCALE = 0\.5;/, 'the off-screen seed buffer is half resolution');
+});
+check('perf: planned route geometry is kept in a bounded most-recently-used cache', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = [...expeditionRouteCache.entries()];
+    try {
+      expeditionRouteCache.clear();
+      for (let i = 0; i < EXPEDITION_ROUTE_CACHE_LIMIT + 15; i++) rememberExpeditionRoute('leg-' + i, [[i, 0], [i, 1]]);
+      rememberExpeditionRoute('leg-20', expeditionRouteCache.get('leg-20'));
+      rememberExpeditionRoute('leg-new', [[0, 0], [1, 1]]);
+      return { size: expeditionRouteCache.size, limit: EXPEDITION_ROUTE_CACHE_LIMIT,
+        oldestGone: !expeditionRouteCache.has('leg-0'), refreshedKept: expeditionRouteCache.has('leg-20') };
+    } finally {
+      expeditionRouteCache.clear(); saved.forEach(([key, value]) => expeditionRouteCache.set(key, value));
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { size: 40, limit: 40, oldestGone: true, refreshedKept: true });
+});
+check('perf: the Cabinet renders appraised places in pages instead of one card per visit', () => {
+  const result = vm.runInContext(`(() => {
+    const saved = { parks: PARKS, pins: AppState.pins, pois: AppState.customPois, filter: cabinetRarityFilter,
+      count: cabinetVisibleCount };
+    try {
+      PARKS = Array.from({ length: 60 }, (_, i) => ({ id: 'cab' + i, name: 'Cabinet Park ' + i,
+        designation: 'National Monument', lat: 30 + i / 10, lng: -100, state: 'Texas' }));
+      AppState.pins = Object.fromEntries(PARKS.map(park => [park.id, 'v']));
+      AppState.customPois = [];
+      cabinetRarityFilter = 'all'; cabinetVisibleCount = CABINET_PAGE_SIZE;
+      renderCabinetOfCuriosities({ metadataProgress: { rarityEntities: [] } });
+      const grid = document.getElementById('rareDiscoveriesContainer');
+      const count = () => (grid.innerHTML.match(/<article /g) || []).length;
+      const first = { cards: count(), more: grid.innerHTML.includes('data-cabinet-show-more'),
+        total: document.getElementById('rareDiscoveryTotal').textContent };
+      grid.handlers.click({ target: { closest: selector => selector.includes('data-cabinet-show-more') ? {} : null } });
+      const second = count();
+      grid.handlers.click({ target: { closest: selector => selector.includes('data-cabinet-show-more') ? {} : null } });
+      return { first, second, third: count(), moreAtEnd: grid.innerHTML.includes('data-cabinet-show-more') };
+    } finally {
+      PARKS = saved.parks; AppState.pins = saved.pins; AppState.customPois = saved.pois;
+      cabinetRarityFilter = saved.filter; cabinetVisibleCount = saved.count;
+    }
+  })()`, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    first: { cards: 24, more: true, total: '60' }, second: 48, third: 60, moreAtEnd: false
+  });
 });
 console.log(`${checks} checks passed.`);

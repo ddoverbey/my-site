@@ -213,6 +213,11 @@
       content-visibility: auto;
       contain-intrinsic-size: auto 180px;
     }
+    /* Below-the-fold Profile sections skip layout and paint until scrolled near. */
+    #cabinetOfCuriositiesSection, #passportAchievementsSection, #passportQuestlinesSection {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 900px;
+    }
 
     /* Fog Canvas Layer styles */
     .travel-journal-card { overflow: hidden; }
@@ -3250,7 +3255,7 @@
           localStorage.setItem(LOCAL_CLOUD_DIRTY_KEY, 'true');
         }
         updateStorageWarning();
-        if (cloudHydrated && !AppState.viewOnly) scheduleCloudSync();
+        if (recordEdit && cloudHydrated && !AppState.viewOnly) scheduleCloudSync();
       } catch (error) {
         if (error?.name === 'QuotaExceededError' || error?.code === 22 || error?.code === 1014) {
           throw new Error('The browser rejected this save because its storage is full. Your expedition draft is still available; download a passport backup, then free browser storage or remove large route histories before retrying.');
@@ -3509,8 +3514,22 @@
         ...(microStateGeoJson?.features || [])
       ];
       paintCoverageGeometries(context, path, landGeometries);
-      landMaskCache = { datasets, pixels: context.getImageData(0, 0, canvas.width, canvas.height).data };
+      landMaskCache = { datasets, alpha: readCoverageAlpha(context) };
       return landMaskCache;
+    }
+
+    // Coverage only needs each pixel's alpha. Keeping one byte per pixel (not RGBA) cuts the cached mask
+    // to a quarter, and zeroing the scratch canvas returns its backing store immediately (iOS caps the
+    // total canvas memory a page may hold).
+    function readCoverageAlpha(context) {
+      const { data } = context.getImageData(0, 0, LAND_COVERAGE_WIDTH, LAND_COVERAGE_HEIGHT);
+      const alpha = new Uint8Array(data.length / 4);
+      for (let pixel = 0, index = 3; pixel < alpha.length; pixel++, index += 4) alpha[pixel] = data[index];
+      if (context.canvas) {
+        context.canvas.width = 0;
+        context.canvas.height = 0;
+      }
+      return alpha;
     }
 
     function visitedLandGeometries() {
@@ -3621,9 +3640,7 @@
         return { exploredPct: null, clearedPct: null };
       }
       paintCoverageGeometries(exploredContext, d3.geoPath(projection, exploredContext), visitedLandGeometries());
-      const exploredPixels = exploredContext.getImageData(
-        0, 0, LAND_COVERAGE_WIDTH, LAND_COVERAGE_HEIGHT
-      ).data;
+      const exploredAlpha = readCoverageAlpha(exploredContext);
 
       const clearedGeometries = [];
       const circleGeometries = [];
@@ -3694,19 +3711,17 @@
       }
       paintCoverageGeometries(clearedContext, d3.geoPath(projection, clearedContext), clearedGeometries);
       paintSmallCoverageCircles(clearedContext, projection, smallCircles);
-      const clearedPixels = clearedContext.getImageData(
-        0, 0, LAND_COVERAGE_WIDTH, LAND_COVERAGE_HEIGHT
-      ).data;
+      const clearedAlpha = readCoverageAlpha(clearedContext);
 
       let totalLand = 0;
       let exploredLand = 0;
       let clearedLand = 0;
-      for (let pixel = 3; pixel < land.pixels.length; pixel += 4) {
-        const landAlpha = land.pixels[pixel] / 255;
+      for (let pixel = 0; pixel < land.alpha.length; pixel++) {
+        const landAlpha = land.alpha[pixel] / 255;
         if (!landAlpha) continue;
         totalLand += landAlpha;
-        exploredLand += landAlpha * exploredPixels[pixel] / 255;
-        clearedLand += landAlpha * clearedPixels[pixel] / 255;
+        exploredLand += landAlpha * exploredAlpha[pixel] / 255;
+        clearedLand += landAlpha * clearedAlpha[pixel] / 255;
       }
       if (!totalLand) throw new Error('The loaded atlas contains no measurable land area.');
       return {
@@ -4265,11 +4280,19 @@
       return homeAuraPulseStarted !== null || discoveryPulses.size > 0;
     }
 
+    function fogMemoryConstrained() {
+      if (typeof navigator === 'undefined') return false;
+      const mobile = /iPhone|iPad|iPod|Android/.test(navigator.userAgent || '') || navigator.maxTouchPoints > 1;
+      return mobile || (Number.isFinite(navigator.deviceMemory) && navigator.deviceMemory <= 4);
+    }
+
     function fogTileLimit(perView) {
-      const mobile = typeof navigator !== 'undefined' &&
-        (/iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
-      // ~1 MB per tile; iOS caps total canvas memory, desktops can keep several zoom levels warm.
-      return Math.max(mobile ? 32 : 96, perView);
+      // ~1 MB per tile. iOS caps total canvas memory and low-RAM devices reclaim tabs aggressively;
+      // desktops can keep several zoom levels warm. The current view is always retained.
+      const deviceMemory = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
+      const budget = Number.isFinite(deviceMemory) && deviceMemory <= 2 ? 16
+        : fogMemoryConstrained() ? 32 : 96;
+      return Math.max(budget, perView);
     }
 
     function fogWorldOrigin(zoom) {
@@ -4277,11 +4300,26 @@
       return { x: Math.round(origin.x), y: Math.round(origin.y) };
     }
 
+    // Fog rasters depend only on these inputs. Many callers (tab returns, mode restores, UI refreshes)
+    // redraw without changing them; re-rasterizing every tile then was the main cost of returning to the map.
+    let fogInputsSignature = null;
+    function currentFogInputs() {
+      return [
+        travelStateKey(), JSON.stringify([AppState.nationalParkScratch, AppState.expeditionPromotions]),
+        PARKS, worldGeoJson, usaRegionGeoJson, countyGeoJson, internationalCountyGeoJson,
+        worldSubdivisionGeoJson, microStateGeoJson, npsBoundariesByCode, coordinateIndexes, politicalCache.size
+      ];
+    }
+
     function drawFogOfWar() {
-      fogTileVersion++;
-      fogSceneCache = null;
-      fogTiles.clear();
-      fogTileQueue = [];
+      const inputs = currentFogInputs();
+      if (!fogInputsSignature || inputs.some((input, index) => input !== fogInputsSignature[index])) {
+        fogInputsSignature = inputs;
+        fogTileVersion++;
+        fogSceneCache = null;
+        fogTiles.clear();
+        fogTileQueue = [];
+      }
       // Coalesce bursts of data changes (startup loads, imports) into one composite per frame.
       if (fogTilesAvailable() && !fogPulsing() && AppState.mode !== 'classic' && fogCtx) return scheduleFogDraw();
       showFog();
@@ -4399,26 +4437,47 @@
     }
 
     let fogBackup = null;
+    // The seed only fills the off-screen overscan until idle tiles refine it (visible tiles are always
+    // redrawn synchronously), so a half-resolution copy keeps fidelity at a quarter of the memory.
+    const FOG_BACKUP_SCALE = 0.5;
     function seedFogFromPrevious(prev, zoom, origin) {
       if (!prev || !Number.isFinite(prev.zoom) || prev.padX !== fogPadding.x || prev.padY !== fogPadding.y ||
           Math.abs(zoom - prev.zoom) > 4 || typeof OffscreenCanvas === 'undefined' || !fogCanvas.getContext) return false;
-      if (!fogBackup || fogBackup.width !== fogCanvas.width || fogBackup.height !== fogCanvas.height) {
-        fogBackup = new OffscreenCanvas(fogCanvas.width, fogCanvas.height);
+      const backupWidth = Math.max(1, Math.ceil(fogCanvas.width * FOG_BACKUP_SCALE));
+      const backupHeight = Math.max(1, Math.ceil(fogCanvas.height * FOG_BACKUP_SCALE));
+      if (!fogBackup || fogBackup.width !== backupWidth || fogBackup.height !== backupHeight) {
+        fogBackup = new OffscreenCanvas(backupWidth, backupHeight);
       }
       const backup = fogBackup.getContext('2d');
       backup.globalCompositeOperation = 'copy';
-      backup.drawImage(fogCanvas, 0, 0);
+      backup.imageSmoothingEnabled = true;
+      backup.drawImage(fogCanvas, 0, 0, backupWidth, backupHeight);
       backup.globalCompositeOperation = 'source-over';
       const scale = Math.pow(2, zoom - prev.zoom);
       fogCtx.fillStyle = 'rgba(235, 239, 245, 0.99)';
       fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
       fogCtx.setTransform(scale, 0, 0, scale, origin.x + fogPadding.x - scale * (prev.ox + prev.padX),
         origin.y + fogPadding.y - scale * (prev.oy + prev.padY));
-      fogCtx.clearRect(0, 0, fogBackup.width, fogBackup.height);
+      fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
       fogCtx.imageSmoothingEnabled = true;
-      fogCtx.drawImage(fogBackup, 0, 0);
+      fogCtx.drawImage(fogBackup, 0, 0, fogCanvas.width, fogCanvas.height);
       resetFogContext();
       return true;
+    }
+
+    // Leaving the map frees memory that only the map uses; returning re-seeds and re-tiles on demand.
+    function releaseFogMemory() {
+      fogBackup = null;
+      if (fogTileIdle !== null) {
+        if (typeof cancelIdleCallback === 'function') cancelIdleCallback(fogTileIdle);
+        else clearTimeout(fogTileIdle);
+        fogTileIdle = null;
+      }
+      fogTileQueue = [];
+      if (fogMemoryConstrained()) {
+        fogTiles.clear();
+        fogComposite = null;
+      }
     }
 
     function scheduleFogTileWork() {
@@ -5224,24 +5283,49 @@
     }
     window.rarityBadgeMarkup = rarityBadgeMarkup;
 
+    // Rarity-cache writes bump this epoch so memoized catalog rarities never outlive the stored data.
+    let catalogRarityEpoch = 0;
+    const trackedRarityStorage = Object.freeze({
+      getItem: key => localStorage.getItem(key),
+      setItem(key, value) {
+        catalogRarityEpoch++;
+        localStorage.setItem(key, value);
+      },
+      removeItem(key) {
+        catalogRarityEpoch++;
+        localStorage.removeItem(key);
+      }
+    });
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('storage', () => { catalogRarityEpoch++; });
+    }
+
     function coordinateRarityStorage() {
       if (typeof localStorage === 'undefined' ||
           typeof localStorage.getItem !== 'function' ||
           typeof localStorage.setItem !== 'function' ||
           typeof localStorage.removeItem !== 'function') return null;
-      return localStorage;
+      return trackedRarityStorage;
     }
     window.coordinateRarityStorage = coordinateRarityStorage;
 
+    // The Ledger, Cabinet, and markers ask for every catalog park's rarity on each render; each uncached
+    // lookup reads localStorage. Memoize per park until its saved rarity or the shared cache changes.
+    const catalogRarityMemo = new WeakMap();
     function catalogParkRarityFor(parkOrId) {
       const park = typeof parkOrId === 'string'
         ? PARKS.find(item => item.id === parkOrId)
         : parkOrId;
       if (!park) return null;
-      return CoordinateLookups.catalogParkRarity(park, {
-        savedRarity: AppState.parkRarity?.[park.id],
+      const savedRarity = AppState.parkRarity?.[park.id];
+      const memo = catalogRarityMemo.get(park);
+      if (memo && memo.savedRarity === savedRarity && memo.epoch === catalogRarityEpoch) return memo.value;
+      const value = CoordinateLookups.catalogParkRarity(park, {
+        savedRarity,
         storage: coordinateRarityStorage()
       });
+      catalogRarityMemo.set(park, { savedRarity, epoch: catalogRarityEpoch, value });
+      return value;
     }
     window.catalogParkRarityFor = catalogParkRarityFor;
 
@@ -5250,8 +5334,14 @@
       return rarity ? { ...park, ...rarity } : park;
     }
 
+    let catalogParkSet = { parks: null, set: new Set() };
+    function isCatalogPark(destination) {
+      if (catalogParkSet.parks !== PARKS) catalogParkSet = { parks: PARKS, set: new Set(PARKS) };
+      return catalogParkSet.set.has(destination);
+    }
+
     function destinationRarityTier(destination) {
-      if (PARKS.includes(destination)) return catalogParkRarityFor(destination)?.rarityTier || null;
+      if (isCatalogPark(destination)) return catalogParkRarityFor(destination)?.rarityTier || null;
       return destination.rarityTier || destination.rarity?.rarityTier || null;
     }
 
@@ -5494,7 +5584,9 @@
         grid.innerHTML = `<p class="col-span-full rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-sm text-slate-400">No ${escapeHtml(cabinetRarityFilter)} discoveries yet.</p>`;
         return;
       }
-      grid.innerHTML = visible.map(item => {
+      const shown = visible.slice(0, cabinetVisibleCount);
+      const remaining = visible.length - shown.length;
+      grid.innerHTML = shown.map(item => {
         const rarity = item.rarity;
         const details = rarity
           ? rarityAppraisalDetails(rarity)
@@ -5516,8 +5608,15 @@
               class="rounded-lg border border-sky-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 hover:border-sky-300">View in Travel Ledger</button>
           </div>
         </article>`;
-      }).join('');
+      }).join('') + (remaining > 0
+        ? `<button type="button" data-cabinet-show-more class="col-span-full rounded-xl border border-slate-700 bg-slate-950/60 px-4 py-2.5 text-xs font-semibold text-sky-200 hover:border-sky-400">Show ${Math.min(remaining, CABINET_PAGE_SIZE)} more <span class="text-slate-400">(${remaining.toLocaleString('en')} remaining)</span></button>`
+        : '');
     }
+
+    // Long passports can appraise hundreds of places; rendering every card on each Profile visit dominated
+    // layout and style time, so the Cabinet renders in pages.
+    const CABINET_PAGE_SIZE = 24;
+    let cabinetVisibleCount = CABINET_PAGE_SIZE;
 
     function focusRarityDiscovery(kind, id, name) {
       const destination = kind === 'park'
@@ -6579,7 +6678,9 @@
     }
 
     let renderedScratchDataset = null;
+    // Despite the name, this holds the projected features of any reusable political scratch map.
     let renderedCountyFeatures = null;
+    let renderedScratchProjection = null;
     let countyScratchZoom = null;
     let countyScratchZoomBehavior = null;
     let countyScratchZoomKey = null;
@@ -6726,8 +6827,8 @@
       const status = feature => scratchStatuses(feature)[scratchStatusKey(feature)];
       const countyMapKey = isCounties
         ? document.getElementById('scratchCountyCountryFilter').value || 'US' : null;
-      const reuseCountyMap = isCounties && renderedScratchDataset === 'counties' &&
-        renderedCountyFeatures === features && countyScratchZoomKey === countyMapKey && features.length > 0;
+      const reuseCountyMap = features.length > 0 && renderedScratchDataset === AppState.scratchDataset &&
+        renderedCountyFeatures === features && (!isCounties || countyScratchZoomKey === countyMapKey);
 
       if (!reuseCountyMap) {
         svg.html('');
@@ -6757,7 +6858,10 @@
       const projection = reuseCountyMap ? null : isWorld ||
         (isCounties && document.getElementById('scratchCountyCountryFilter').value !== 'US')
         ? d3.geoNaturalEarth1() : d3.geoAlbersUsa();
-      if (projection) projection.fitSize([W, H], { type: 'FeatureCollection', features });
+      if (projection) {
+        projection.fitSize([W, H], { type: 'FeatureCollection', features });
+        renderedScratchProjection = projection;
+      }
       const pathGenerator = projection ? d3.geoPath(projection) : null;
 
       const worldwideCounties = isCounties && document.getElementById('scratchCountyCountryFilter').value === 'INTL';
@@ -6794,7 +6898,7 @@
           return `${name}: ${TravelLedger.labels[status(d)] || 'Unexplored'}`;
         })
         .on('click', (e, d) => cycleScratchStatus(d));
-      if (isCounties) renderedCountyFeatures = features;
+      renderedCountyFeatures = features;
 
       if (isCounties && document.getElementById('scratchCountyCountryFilter').value === 'US' &&
           scratchStateMesh && !reuseCountyMap) {
@@ -6820,8 +6924,9 @@
       let transitedCount = features.filter(feature => status(feature) === 't').length;
       let total = features.length;
       if (isWorld) {
-        scratchProjection = projection;
+        scratchProjection = renderedScratchProjection;
         scratchMapHeight = H;
+        svg.selectAll('defs, g.micro-dots, g.micro-locator').remove();
         renderMicroStateMapLayers(svg);
         const microStatuses = microStateCatalog.map(entry => AppState.regions[entry.key]);
         claimedCount += microStatuses.filter(TravelLedger.isVisited).length;
@@ -8353,6 +8458,33 @@
 
     const PRIMARY_TABS = Object.freeze(['map', 'bucketlist', 'scratch', 'travel', 'passport', 'guild']);
 
+    // Map/Ledger switches only change a view preference; reserializing a (possibly multi-megabyte)
+    // passport on every switch caused visible jank. Coalesce into one deferred, non-edit save.
+    const MODE_SAVE_DELAY_MS = 1500;
+    let modeSaveTimer = null;
+    function persistModeSoon() {
+      if (AppState.viewOnly) return;
+      if (modeSaveTimer !== null) clearTimeout(modeSaveTimer);
+      modeSaveTimer = setTimeout(flushModeSave, MODE_SAVE_DELAY_MS);
+    }
+
+    function flushModeSave() {
+      if (modeSaveTimer === null) return;
+      clearTimeout(modeSaveTimer);
+      modeSaveTimer = null;
+      try {
+        saveState({ recordEdit: false });
+      } catch (error) {
+        console.error('Map view preference could not be saved.', error);
+      }
+    }
+    if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', flushModeSave);
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushModeSave();
+      });
+    }
+
     function switchTab(tabId) {
       if (profileOnlyView && tabId !== 'guild') return false;
       if (PRIMARY_TABS.includes(tabId) && !unlockedPrimaryTabs().has(tabId)) return false;
@@ -8372,13 +8504,14 @@
       }
       if (tabId === 'map' && AppState.mode !== 'rpg') {
         AppState.mode = 'rpg';
-        saveState();
+        persistModeSoon();
       }
       if (tabId === 'bucketlist' && AppState.mode !== 'classic') {
         AppState.mode = 'classic';
-        saveState();
+        persistModeSoon();
       }
       if (AppState.currentTab === 'travel' && tabId !== 'travel') destroyTravelLogMaps();
+      if (AppState.currentTab === 'map' && tabId !== 'map') releaseFogMemory();
       AppState.currentTab = tabId;
       updateHeaderNavigation();
       if (tabId === 'map') renderCountyHitboxes();
@@ -8517,9 +8650,18 @@
       const button = event.target.closest('button[data-cabinet-rarity]');
       if (!button) return;
       cabinetRarityFilter = button.dataset.cabinetRarity;
+      cabinetVisibleCount = CABINET_PAGE_SIZE;
       renderCabinetOfCuriosities();
     });
     document.getElementById('rareDiscoveriesContainer').addEventListener('click', event => {
+      if (event.target.closest('button[data-cabinet-show-more]')) {
+        const firstNewIndex = cabinetVisibleCount;
+        cabinetVisibleCount += CABINET_PAGE_SIZE;
+        renderCabinetOfCuriosities();
+        // Keep keyboard focus in place: move it to the first newly revealed card's action.
+        document.querySelectorAll?.('#rareDiscoveriesContainer button[data-rarity-discovery-id]')?.[firstNewIndex]?.focus?.();
+        return;
+      }
       const button = event.target.closest('button[data-rarity-discovery-id]');
       if (button) focusRarityDiscovery(
         button.dataset.rarityDiscoveryKind,

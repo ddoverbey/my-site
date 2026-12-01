@@ -1081,6 +1081,23 @@
   const imageCache = new Map();
   const imageLoadRedraws = new Map();
   const spriteVariantCache = new Map();
+  // Recolored sprite sheets are full canvases; wardrobe browsing must not retain every combination.
+  const SPRITE_VARIANT_CACHE_LIMIT = 48;
+  function cachedSpriteVariant(key) {
+    const canvas = spriteVariantCache.get(key);
+    if (canvas === undefined) return undefined;
+    spriteVariantCache.delete(key);
+    spriteVariantCache.set(key, canvas);
+    return canvas;
+  }
+  function rememberSpriteVariant(key, canvas) {
+    spriteVariantCache.delete(key);
+    spriteVariantCache.set(key, canvas);
+    while (spriteVariantCache.size > SPRITE_VARIANT_CACHE_LIMIT) {
+      spriteVariantCache.delete(spriteVariantCache.keys().next().value);
+    }
+    return canvas;
+  }
   const spriteMaximumLuminances = new WeakMap();
   const previewObservers = new WeakMap();
   const stageRenderers = new WeakMap();
@@ -1422,7 +1439,8 @@
   function processSpriteVariant(baseImage, variantSpec, firstFrameOnly = false) {
     const sourcePath = baseImage?.currentSrc || baseImage?.src;
     const cacheKey = `${sourcePath}|${JSON.stringify(variantSpec)}|${firstFrameOnly ? 'frame' : 'sheet'}`;
-    if (spriteVariantCache.has(cacheKey)) return spriteVariantCache.get(cacheKey);
+    const cachedVariant = cachedSpriteVariant(cacheKey);
+    if (cachedVariant !== undefined) return cachedVariant;
     const sourceWidth = baseImage?.naturalWidth || baseImage?.width || 0;
     const sourceHeight = baseImage?.naturalHeight || baseImage?.height || 0;
     if (!sourcePath || sourceWidth < 80 || sourceHeight < 64 || sourceWidth % 80 !== 0 || sourceHeight % 64 !== 0) {
@@ -1572,7 +1590,7 @@
       }
     }
     context.putImageData(imageData, 0, 0);
-    spriteVariantCache.set(cacheKey, canvas);
+    rememberSpriteVariant(cacheKey, canvas);
     return canvas;
   }
 
@@ -1594,7 +1612,8 @@
     const width = firstFrameOnly ? 80 : sourceWidth;
     const height = firstFrameOnly ? 64 : sourceHeight;
     const cacheKey = `${sourcePath}|eye:${gender}:${eyeColorId}:${sourceEyeRgb.join(',')}:${firstFrameOnly ? 'frame' : 'sheet'}`;
-    if (spriteVariantCache.has(cacheKey)) return spriteVariantCache.get(cacheKey);
+    const cachedVariant = cachedSpriteVariant(cacheKey);
+    if (cachedVariant !== undefined) return cachedVariant;
     const canvas = typeof OffscreenCanvas === 'function'
       ? new OffscreenCanvas(width, height)
       : typeof document !== 'undefined' && typeof document.createElement === 'function'
@@ -1622,7 +1641,7 @@
       }
     }
     context.putImageData(imageData, 0, 0);
-    spriteVariantCache.set(cacheKey, canvas);
+    rememberSpriteVariant(cacheKey, canvas);
     return canvas;
   }
 
@@ -2717,6 +2736,7 @@
     BODY_SHAPE_PROFILES, normalizeCharacter, characterSpriteAssets, achievementProgress,
     unlockStatus, holidayHatEventFor, holidayHatFor, coinSummary, rarityCoinReward,
     processSpriteVariant, processSpriteEyeColor, drawPet, drawCharacterLayer,
+    SPRITE_VARIANT_CACHE_LIMIT, spriteVariantCacheSize: () => spriteVariantCache.size,
     drawCharacterSprite, drawCampfire,
     drawStage, drawGuildAvatar, renderAvatar, render
   };
