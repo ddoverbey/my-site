@@ -18,6 +18,9 @@ const icons = {
   calendar:'<path d="M6.75 3v2.25m10.5-2.25v2.25M3.75 9h16.5M4.5 5.25h15a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75h-15a.75.75 0 0 1-.75-.75V6a.75.75 0 0 1 .75-.75Z"/>',
   check:'<path d="m4.5 12.75 6 6 9-13.5"/>',
   x:'<path d="M6 18 18 6M6 6l12 12"/>',
+  download:'<path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4.5 16.5v3a.75.75 0 0 0 .75.75h13.5a.75.75 0 0 0 .75-.75v-3"/>',
+  upload:'<path d="M12 16.5v-12m0 0-4.5 4.5M12 4.5l4.5 4.5M4.5 16.5v3a.75.75 0 0 0 .75.75h13.5a.75.75 0 0 0 .75-.75v-3"/>',
+  'arrow-right':'<path d="M4.5 12h15m0 0-6-6m6 6-6 6"/>',
   bag:'<path d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-19.5 0v5.625c0 1.036.84 1.875 1.875 1.875h15.75c1.036 0 1.875-.84 1.875-1.875V12.75m-19.5 0h19.5M9 9.75V6.375a3 3 0 0 1 6 0V9.75"/>'
 };
 const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
@@ -52,8 +55,8 @@ function notify(message) {
   clearTimeout(noticeTimer); noticeTimer = setTimeout(() => el.classList.remove('visible'), 5000);
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (error) { notify('Could not save your lists on this device. Check your browser storage settings.'); console.error('Unable to save packing lists:', error); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch (error) { notify('Could not save your lists on this device. Check your browser storage settings.'); console.error('Unable to save packing lists:', error); return false; }
 }
 function load() {
   try {
@@ -104,7 +107,7 @@ function expire() {
 function mutate(fn) {
   expire();
   undoStack.push(clone(state)); if (undoStack.length > 100) undoStack.shift();
-  redoStack = []; fn(); save(); render();
+  redoStack = []; fn(); const saved = save(); render(); return saved;
 }
 function history(from, to) {
   if (expire()) { render(); return; }
@@ -149,6 +152,8 @@ function render() {
   $('#list-count').textContent = state.lists.length;
   $('#lists').innerHTML = state.lists.map(l => `<button class="list-tab ${l.id === activeId ? 'active':''}" data-action="select-list" data-id="${l.id}" style="--list-color:${esc(l.color)}" ${l.id === activeId ? 'aria-current="page"':''}><span class="dot"></span><span class="name">${esc(l.name)}</span>${l.example ? '<span class="eyebrow">EXAMPLE</span>':''}<span class="arrow">${svg('chevron')}</span></button>`).join('');
   $('#clear-examples').disabled = !state.lists.some(l => l.example);
+  $('#export-list').disabled = !current();
+  $('#export-all').disabled = !state.lists.length;
   $('#undo').disabled = !undoStack.length; $('#redo').disabled = !redoStack.length;
   const list = current();
   if (!list) {
@@ -210,6 +215,52 @@ function removeSection(sections, sectionId) {
   if (index !== -1) { sections.splice(index, 1); return true; }
   return sections.some(s => removeSection(s.children, sectionId));
 }
+function downloadLists(lists, filename) {
+  if (expire()) render();
+  try {
+    const data = {app:'packing-lists', version:1, exportedAt:new Date().toISOString(), lists};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = filename; document.body.appendChild(link);
+    link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    console.error('Unable to download packing lists:', error);
+    notify('Could not download the backup. Please try again.');
+  }
+}
+function readBackup(data) {
+  const invalid = () => { throw new Error('Invalid packing list backup'); };
+  const validName = value => typeof value === 'string' && value.trim().length > 0;
+  const validColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  const validPriority = value => Number.isInteger(value) && value >= 1 && value <= 4;
+  const validDate = value => {
+    if (value === '') return true;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  if (!data || data.app !== 'packing-lists' || data.version !== 1 || !Array.isArray(data.lists) || !data.lists.length) invalid();
+  function readSection(source, locked=false) {
+    if (!source || !validName(source.name) || !validColor(source.color) || !validPriority(source.priority) || typeof source.necessary !== 'boolean' || !Array.isArray(source.items) || !Array.isArray(source.children)) invalid();
+    locked = locked || source.necessary;
+    const result = section(source.name, locked ? 1 : source.priority, source.color, source.necessary);
+    result.items = source.items.map(sourceItem => {
+      if (!sourceItem || !validName(sourceItem.name) || !validPriority(sourceItem.priority) || typeof sourceItem.checked !== 'boolean') invalid();
+      return {...item(sourceItem.name, locked ? 1 : sourceItem.priority), checked:sourceItem.checked};
+    });
+    result.children = source.children.map(child => readSection(child, locked));
+    return result;
+  }
+  return data.lists.map(source => {
+    if (!source || !validName(source.name) || !validColor(source.color) || !validDate(source.date) || !validDate(source.resetDate) || typeof source.example !== 'boolean' || !Array.isArray(source.sections)) invalid();
+    const result = {id:id(), name:source.name, color:source.color, date:source.date, resetDate:source.resetDate, example:source.example, sections:source.sections.map(s => readSection(s))};
+    if (result.date && result.date < today()) {
+      walk(result.sections, s => s.items.forEach(i => { i.checked = false; }));
+      result.resetDate = result.date;
+    }
+    return result;
+  });
+}
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]'); if (!button || !state) return;
   const action = button.dataset.action, target = button.dataset.id, list = current();
@@ -243,6 +294,26 @@ $('#clear-examples').addEventListener('click', () => confirmDialog('Clear all ex
 $('#undo').addEventListener('click', () => history(undoStack, redoStack));
 $('#redo').addEventListener('click', () => history(redoStack, undoStack));
 $('#theme').addEventListener('click', () => { const theme = state.theme || 'system'; mutate(() => { state.theme = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system'; }); });
+$('#export-list').addEventListener('click', () => {
+  const list = current();
+  if (list) downloadLists([list], `packing-list-${today()}.json`);
+});
+$('#export-all').addEventListener('click', () => downloadLists(state.lists, `packing-lists-${today()}.json`));
+$('#import-button').addEventListener('click', () => $('#import-file').click());
+$('#import-file').addEventListener('change', async event => {
+  const file = event.target.files[0]; event.target.value = '';
+  if (!file) return;
+  let lists;
+  try {
+    lists = readBackup(JSON.parse(await file.text()));
+  } catch (error) {
+    console.error('Unable to import packing lists:', error);
+    notify('Could not import this file. Choose a valid Packing Lists JSON backup.');
+    return;
+  }
+  const saved = mutate(() => { state.lists.push(...lists); activeId = lists[0].id; });
+  if (saved) notify(`Imported ${lists.length} list${lists.length === 1 ? '' : 's'}. Past departure dates have been reset.`);
+});
 $('#dialog-close').addEventListener('click', () => $('#dialog').close());
 $('#dialog-cancel').addEventListener('click', () => $('#dialog').close());
 $('#dialog-form').addEventListener('submit', event => { event.preventDefault(); if (dialogAction(new FormData(event.currentTarget)) !== false) $('#dialog').close(); });

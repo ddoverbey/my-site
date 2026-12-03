@@ -38,7 +38,18 @@
         </div>
       </header>
       <div id="content"></div>
-      <footer>YOUR LISTS ARE SAVED ON THIS DEVICE <span data-icon="sparkles"></span> PACK LIGHT, GO FAR</footer>
+      <footer>
+        <section class="backup-section" aria-labelledby="backup-heading">
+          <div><h2 id="backup-heading">Take your lists with you</h2><p>Download a JSON backup or import one. Imported lists are added alongside your existing lists.</p></div>
+          <div class="backup-actions">
+            <button type="button" class="outline-button" id="export-list"><span data-icon="download"></span> Download this list</button>
+            <button type="button" class="outline-button" id="export-all"><span data-icon="download"></span> Download all lists</button>
+            <button type="button" class="outline-button" id="import-button"><span data-icon="upload"></span> Import JSON</button>
+            <input id="import-file" type="file" accept=".json,application/json" hidden>
+          </div>
+        </section>
+        <div class="footer-bottom"><div>YOUR LISTS ARE SAVED ON THIS DEVICE <span data-icon="sparkles"></span> PACK LIGHT, GO FAR</div><a href="../">Return to devonoverbey.com <span data-icon="arrow-right"></span></a></div>
+      </footer>
     </main>
   </div>
   <div id="notice" role="status" aria-live="polite"></div>
