@@ -55,7 +55,7 @@ function notify(message) {
   clearTimeout(noticeTimer); noticeTimer = setTimeout(() => el.classList.remove('visible'), 5000);
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); window.packingSync?.localChanged(); return true; }
   catch (error) { notify('Could not save your lists on this device. Check your browser storage settings.'); console.error('Unable to save packing lists:', error); return false; }
 }
 function load() {
@@ -93,7 +93,9 @@ function findItem(list, itemId) {
 function expire() {
   let changed = false;
   for (const list of state.lists) {
-    if (list.date && list.date < today() && list.resetDate !== list.date) {
+    let hasChecked = false;
+    if (list.date && list.date < today()) walk(list.sections, s => { if (s.items.some(i => i.checked)) hasChecked = true; });
+    if (list.date && list.date < today() && (list.resetDate !== list.date || hasChecked)) {
       walk(list.sections, s => s.items.forEach(i => { i.checked = false; }));
       list.resetDate = list.date; changed = true;
     }
@@ -228,7 +230,7 @@ function downloadLists(lists, filename) {
     notify('Could not download the backup. Please try again.');
   }
 }
-function readBackup(data) {
+function readBackup(data, preserveIds=false) {
   const invalid = () => { throw new Error('Invalid packing list backup'); };
   const validName = value => typeof value === 'string' && value.trim().length > 0;
   const validColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
@@ -239,22 +241,29 @@ function readBackup(data) {
     const parsed = new Date(`${value}T00:00:00Z`);
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
-  if (!data || data.app !== 'packing-lists' || data.version !== 1 || !Array.isArray(data.lists) || !data.lists.length) invalid();
+  if (!data || data.app !== 'packing-lists' || data.version !== 1 || !Array.isArray(data.lists) || (!preserveIds && !data.lists.length)) invalid();
+  const seen = new Set();
+  function readId(source) {
+    if (!preserveIds) return id();
+    if (typeof source.id !== 'string' || !/^[a-z0-9-]+$/i.test(source.id) || seen.has(source.id)) invalid();
+    seen.add(source.id); return source.id;
+  }
   function readSection(source, locked=false) {
     if (!source || !validName(source.name) || !validColor(source.color) || !validPriority(source.priority) || typeof source.necessary !== 'boolean' || !Array.isArray(source.items) || !Array.isArray(source.children)) invalid();
     locked = locked || source.necessary;
     const result = section(source.name, locked ? 1 : source.priority, source.color, source.necessary);
+    result.id = readId(source);
     result.items = source.items.map(sourceItem => {
       if (!sourceItem || !validName(sourceItem.name) || !validPriority(sourceItem.priority) || typeof sourceItem.checked !== 'boolean') invalid();
-      return {...item(sourceItem.name, locked ? 1 : sourceItem.priority), checked:sourceItem.checked};
+      return {...item(sourceItem.name, locked ? 1 : sourceItem.priority), id:readId(sourceItem), checked:sourceItem.checked};
     });
     result.children = source.children.map(child => readSection(child, locked));
     return result;
   }
   return data.lists.map(source => {
     if (!source || !validName(source.name) || !validColor(source.color) || !validDate(source.date) || !validDate(source.resetDate) || typeof source.example !== 'boolean' || !Array.isArray(source.sections)) invalid();
-    const result = {id:id(), name:source.name, color:source.color, date:source.date, resetDate:source.resetDate, example:source.example, sections:source.sections.map(s => readSection(s))};
-    if (result.date && result.date < today()) {
+    const result = {id:readId(source), name:source.name, color:source.color, date:source.date, resetDate:source.resetDate, example:source.example, sections:source.sections.map(s => readSection(s))};
+    if (!preserveIds && result.date && result.date < today()) {
       walk(result.sections, s => s.items.forEach(i => { i.checked = false; }));
       result.resetDate = result.date;
     }
@@ -317,7 +326,7 @@ $('#import-file').addEventListener('change', async event => {
 $('#dialog-close').addEventListener('click', () => $('#dialog').close());
 $('#dialog-cancel').addEventListener('click', () => $('#dialog').close());
 $('#dialog-form').addEventListener('submit', event => { event.preventDefault(); if (dialogAction(new FormData(event.currentTarget)) !== false) $('#dialog').close(); });
-window.addEventListener('storage', event => { if (event.key === KEY) { const loaded = load(); if (loaded) { state = loaded; undoStack = []; redoStack = []; if (!current()) activeId = state.lists[0]?.id; expire(); render(); notify('Lists updated from another tab.'); } } });
+window.addEventListener('storage', event => { if (event.key === KEY) { const loaded = load(); if (loaded) { const wasEditing = $('#dialog').open; if (wasEditing) $('#dialog').close(); state = loaded; undoStack = []; redoStack = []; if (!current()) activeId = state.lists[0]?.id; expire(); render(); notify(wasEditing ? 'Lists changed in another tab. Reopen the editor to make your changes.' : 'Lists updated from another tab.'); } } });
 window.addEventListener('focus', () => { if (state && expire()) render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state && expire()) render(); });
 if (typeof matchMedia === 'function') { const media = matchMedia('(prefers-color-scheme: light)'); if (media.addEventListener) media.addEventListener('change', () => { if (state && (!state.theme || state.theme === 'system')) setTheme(); }); }
@@ -327,6 +336,31 @@ function scheduleMidnight() {
   next.setHours(24, 0, 0, 0);
   setTimeout(() => { if (expire()) render(); scheduleMidnight(); }, next.getTime() - Date.now() + 50);
 }
+window.packingApp = {
+  available: () => !!state,
+  getLists: () => clone(state.lists),
+  validateLists: lists => readBackup({app:'packing-lists', version:1, lists}, true),
+  persist: () => {
+    try { return localStorage.getItem(KEY) === JSON.stringify(state) || save(); }
+    catch (error) { console.error('Unable to access packing list storage:', error); notify('Could not access storage on this device.'); return false; }
+  },
+  hasOnlyExamples: () => {
+    const stripIds = (value) => {
+      if (Array.isArray(value)) return value.map(stripIds);
+      if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'id').map(([key, child]) => [key, stripIds(child)]));
+      return value;
+    };
+    return JSON.stringify(stripIds(state.lists)) === JSON.stringify(stripIds(examples()));
+  },
+  replaceLists: lists => {
+    state.lists = clone(lists);
+    undoStack = []; redoStack = [];
+    if (!current()) activeId = state.lists[0]?.id;
+    const saved = save(); expire(); render(); return saved;
+  },
+  backup: () => downloadLists(state.lists, `packing-lists-${today()}.json`),
+  isEditing: () => $('#dialog').open
+};
 state = load();
 if (state) { activeId = state.lists[0]?.id; expire(); render(); scheduleMidnight(); setInterval(() => { if (expire()) render(); }, 30000); }
 else { document.querySelectorAll('button').forEach(button => { button.disabled = true; }); $('#content').innerHTML = '<div class="empty-state"><h2>Lists could not be loaded</h2><p>Check your browser storage settings and reload the page.</p></div>'; }

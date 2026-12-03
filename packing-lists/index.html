@@ -7,6 +7,9 @@
   <title>Packing Lists</title>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
+  <script src="cloud-config.js" defer></script>
+  <script src="cloud-merge.js" defer></script>
+  <script src="cloud.js" defer></script>
 </head>
 <body>
   <div class="app">
@@ -31,12 +34,14 @@
       <header class="topbar">
         <div class="topbar-label"><span data-icon="sparkles"></span> A LITTLE LESS TO REMEMBER</div>
         <div class="topbar-actions">
+          <button class="outline-button account-button" id="account-button" type="button">Sign in</button>
           <button class="icon-button" id="undo" aria-label="Undo" title="Undo"><span data-icon="undo"></span></button>
           <button class="icon-button" id="redo" aria-label="Redo" title="Redo"><span data-icon="redo"></span></button>
           <span class="divider"></span>
           <button class="icon-button" id="theme" aria-label="Change color theme" title="Change color theme"><span data-icon="moon"></span></button>
         </div>
       </header>
+      <div class="sync-banner" id="sync-status" role="status" aria-live="polite">Not signed in · Lists stay on this device</div>
       <div id="content"></div>
       <footer>
         <section class="backup-section" aria-labelledby="backup-heading">
@@ -59,6 +64,29 @@
       <div id="dialog-body"></div>
       <div class="dialog-actions"><button type="button" class="button secondary" id="dialog-cancel">Cancel</button><button type="submit" class="button primary" id="dialog-submit">Save</button></div>
     </form>
+  </dialog>
+  <dialog id="account-dialog">
+    <div class="dialog-top"><div><span class="eyebrow">ACCOUNT &amp; CLOUD SYNC</span><h2 id="account-title">Sign in</h2></div><button type="button" class="icon-button" id="account-close" aria-label="Close dialog"><span data-icon="x"></span></button></div>
+    <div id="account-signed-out">
+      <p class="dialog-copy">Use the same account as the other Devon Overbey tools. Your lists sync automatically while signed in.</p>
+      <form id="account-form">
+        <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="account-error" class="account-error" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="button secondary" id="account-signup">Create account</button><button type="submit" class="button primary">Sign in</button></div>
+      </form>
+    </div>
+    <div id="account-signed-in" hidden>
+      <p class="dialog-copy" id="account-email"></p>
+      <p class="dialog-copy">Your lists remain on this device after signing out. Download a JSON backup for safekeeping.</p>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="sync-now">Sync now</button><button type="button" class="button primary" id="sign-out">Sign out</button></div>
+    </div>
+  </dialog>
+  <dialog id="conflict-dialog">
+    <div class="dialog-top"><div><span class="eyebrow">SYNC NEEDS YOUR HELP</span><h2>Choose which lists to keep</h2></div></div>
+    <p class="dialog-copy" id="conflict-message"></p>
+    <p class="dialog-copy">The other version will be replaced. You can download your local lists before deciding.</p>
+    <div class="dialog-actions conflict-actions"><button type="button" class="button secondary" id="conflict-backup">Download local JSON</button><button type="button" class="button secondary" id="conflict-cloud">Keep cloud</button><button type="button" class="button primary" id="conflict-local">Keep local</button></div>
   </dialog>
 </body>
 </html>
