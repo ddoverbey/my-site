@@ -153,7 +153,7 @@ function render() {
   setTheme();
   $('#list-count').textContent = state.lists.length;
   $('#lists').innerHTML = state.lists.map(l => `<button class="list-tab ${l.id === activeId ? 'active':''}" data-action="select-list" data-id="${l.id}" style="--list-color:${esc(l.color)}" ${l.id === activeId ? 'aria-current="page"':''}><span class="dot"></span><span class="name">${esc(l.name)}</span>${l.example ? '<span class="eyebrow">EXAMPLE</span>':''}<span class="arrow">${svg('chevron')}</span></button>`).join('');
-  $('#clear-examples').disabled = !state.lists.some(l => l.example);
+  $('#clear-examples').hidden = !state.lists.some(l => l.example);
   $('#export-list').disabled = !current();
   $('#export-all').disabled = !state.lists.length;
   $('#undo').disabled = !undoStack.length; $('#redo').disabled = !redoStack.length;
