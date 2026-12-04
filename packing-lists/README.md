@@ -23,3 +23,11 @@ device, so sign out only on a device you trust.
 The app cannot update while closed. It reconciles when reopened, and local-time
 departure resets are applied as part of normal list handling. JSON backups are
 independent of sign-in and can be used to transfer or restore lists manually.
+
+To add several items, type in a section's item field and press Enter after each
+one; use Shift+Enter for a line break. Tap Add if using an on-screen keyboard.
+Click an item or section name to edit it in place, or use its edit button for
+the other settings. Priority flags open a priority selector except in the
+Absolutely Necessary section, where priority is locked to P1. Finish adding a
+draft item before closing the page or switching devices; cloud sync waits for
+unfinished drafts and inline edits.

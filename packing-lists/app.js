@@ -49,6 +49,7 @@ const examples = () => [
 const $ = selector => document.querySelector(selector);
 let state;
 let undoStack = [], redoStack = [], hideChecked = false, activeId, dialogAction;
+const itemDrafts = new Map();
 let noticeTimer;
 function notify(message) {
   const el = $('#notice'); el.textContent = message; el.classList.add('visible');
@@ -106,10 +107,13 @@ function expire() {
   }
   return changed;
 }
-function mutate(fn) {
+function mutate(fn, shouldRender=true) {
   expire();
   undoStack.push(clone(state)); if (undoStack.length > 100) undoStack.shift();
-  redoStack = []; fn(); const saved = save(); render(); return saved;
+  redoStack = []; fn(); const saved = save();
+  if (shouldRender) render();
+  else { $('#undo').disabled = !undoStack.length; $('#redo').disabled = !redoStack.length; }
+  return saved;
 }
 function history(from, to) {
   if (expire()) { render(); return; }
@@ -126,9 +130,14 @@ function setTheme() {
   $('#theme').title = `Theme: ${state.theme || 'system'} (click to change)`;
   $('#theme').setAttribute('aria-label', $('#theme').title);
 }
-function priority(p) {
+function priority(p, type, target, locked, name) {
   const colors = ['','var(--red)','var(--yellow)','var(--green)','var(--white)'];
-  return `<span class="priority" style="--priority:${colors[p]}">${svg('flag')} P${p}</span>`;
+  const label = locked ? 'Priority 1, locked in Absolutely Necessary' : `Change priority for ${name}`;
+  if (locked) return `<span class="priority" style="--priority:${colors[p]}" title="${esc(label)}" aria-label="${esc(label)}">${svg('flag')} P${p}</span>`;
+  return `<label class="priority priority-control" style="--priority:${colors[p]}">${svg('flag')} P${p}<select data-action="priority" data-type="${type}" data-id="${target}" aria-label="${esc(label)}">${[1,2,3,4].map(value => `<option value="${value}" ${value === p ? 'selected':''}>P${value} — ${['','Red · absolutely necessary','Yellow · essential','Green · important','No color · nice to have'][value]}</option>`).join('')}</select></label>`;
+}
+function editableName(type, target, name, className) {
+  return `<button type="button" class="inline-name ${className}" data-action="inline-edit" data-type="${type}" data-id="${target}" aria-label="Edit ${type} name: ${esc(name)}" title="Click to edit">${esc(name)}</button>`;
 }
 function counts(list) {
   let total=0, done=0;
@@ -143,13 +152,20 @@ function renderSection(s, locked=false, expired=false) {
   locked = locked || s.necessary;
   const visible = s.items.filter(i => !hideChecked || !i.checked);
   return `<section class="section" style="--section-color:${esc(s.color)}">
-    <div class="section-header"><span class="section-icon">${svg(s.necessary ? 'star':'folder')}</span><div class="section-title"><h3>${esc(s.name)}</h3><p>${s.necessary ? 'The things you can’t leave without' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'} · default P${locked ? 1 : s.priority}`}</p></div>
-    ${priority(locked ? 1 : s.priority)}<div class="section-actions"><button class="icon-button" data-action="edit-section" data-id="${s.id}" aria-label="Edit ${esc(s.name)}" title="Edit section">${svg('pencil')}</button><button class="icon-button" data-action="delete-section" data-id="${s.id}" aria-label="Delete ${esc(s.name)}" title="Delete section">${svg('trash')}</button></div></div>
-    <div class="items">${visible.map(i => `<div class="item ${i.checked ? 'done':''}"><input type="checkbox" data-action="check" data-id="${i.id}" aria-label="Pack ${esc(i.name)}" ${i.checked ? 'checked':''} ${expired ? 'disabled title="Set a new departure date to pack again"':''}><span class="item-name">${esc(i.name)}</span>${priority(locked ? 1 : i.priority)}<div class="item-actions"><button class="icon-button" data-action="edit-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}" title="Edit item">${svg('pencil')}</button><button class="icon-button" data-action="delete-item" data-id="${i.id}" aria-label="Delete ${esc(i.name)}" title="Delete item">${svg('trash')}</button></div></div>`).join('')}${!visible.length ? `<div class="empty-section">${s.items.length ? 'Checked items are hidden.' : 'Nothing here yet. Add an item to get started.'}</div>`:''}</div>
-    <div class="section-footer"><button class="add-link" data-action="add-item" data-id="${s.id}">${svg('plus')} Add item</button><button class="add-link" data-action="add-child" data-id="${s.id}">${svg('plus')} Add subsection</button></div>
+    <div class="section-header"><span class="section-icon">${svg(s.necessary ? 'star':'folder')}</span><div class="section-title"><h3>${editableName('section', s.id, s.name, '')}</h3><p>${s.necessary ? 'The things you can’t leave without' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'} · default P${locked ? 1 : s.priority}`}</p></div>
+    ${priority(locked ? 1 : s.priority, 'section', s.id, locked, s.name)}<div class="section-actions"><button class="icon-button" data-action="edit-section" data-id="${s.id}" aria-label="Edit ${esc(s.name)}" title="Edit section">${svg('pencil')}</button><button class="icon-button" data-action="delete-section" data-id="${s.id}" aria-label="Delete ${esc(s.name)}" title="Delete section">${svg('trash')}</button></div></div>
+    <div class="items">${visible.map(i => `<div class="item ${i.checked ? 'done':''}"><input type="checkbox" data-action="check" data-id="${i.id}" aria-label="Pack ${esc(i.name)}" ${i.checked ? 'checked':''} ${expired ? 'disabled title="Set a new departure date to pack again"':''}>${editableName('item', i.id, i.name, 'item-name')}${priority(locked ? 1 : i.priority, 'item', i.id, locked, i.name)}<div class="item-actions"><button class="icon-button" data-action="edit-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}" title="Edit item">${svg('pencil')}</button><button class="icon-button" data-action="delete-item" data-id="${i.id}" aria-label="Delete ${esc(i.name)}" title="Delete item">${svg('trash')}</button></div></div>`).join('')}${!visible.length && s.items.length ? '<div class="empty-section">Checked items are hidden.</div>':''}
+    <div class="quick-add"><span aria-hidden="true">${svg('plus')}</span><textarea rows="1" maxlength="150" data-quick-add="${s.id}" aria-label="Add item to ${esc(s.name)}" placeholder="Add an item…" title="Enter to add; Shift+Enter for a new line">${esc(itemDrafts.get(s.id) || '')}</textarea><button type="button" class="add-link" data-action="submit-item" data-id="${s.id}" aria-label="Add item to ${esc(s.name)}">Add</button></div><div class="quick-hint">Enter to add · Shift+Enter for a new line</div></div>
+    <div class="section-footer"><button class="add-link" data-action="add-child" data-id="${s.id}">${svg('plus')} Add subsection</button></div>
     ${s.children.length ? `<div class="children">${s.children.map(child => renderSection(child, locked, expired)).join('')}</div>`:''}</section>`;
 }
 function render() {
+  const focused = document.activeElement;
+  const quickFocus = focused?.matches('[data-quick-add]') ? {id:focused.dataset.quickAdd, start:focused.selectionStart, end:focused.selectionEnd} : null;
+  if (focused?.matches('[data-inline-type]')) finishInlineEdit(focused);
+  const sectionIds = new Set();
+  for (const list of state.lists) walk(list.sections, section => sectionIds.add(section.id));
+  for (const key of itemDrafts.keys()) if (!sectionIds.has(key)) itemDrafts.delete(key);
   setTheme();
   $('#list-count').textContent = state.lists.length;
   $('#lists').innerHTML = state.lists.map(l => `<button class="list-tab ${l.id === activeId ? 'active':''}" data-action="select-list" data-id="${l.id}" style="--list-color:${esc(l.color)}" ${l.id === activeId ? 'aria-current="page"':''}><span class="dot"></span><span class="name">${esc(l.name)}</span>${l.example ? '<span class="eyebrow">EXAMPLE</span>':''}<span class="arrow">${svg('chevron')}</span></button>`).join('');
@@ -168,6 +184,11 @@ function render() {
     <div class="overview-card"><div class="overview-top"><span class="overview-label">${svg('calendar')} Departure date</span><button class="date-button" data-action="edit-list">${list.date ? formatDate(list.date) : 'Set a date'}</button></div><p class="overview-note">${expired ? 'Reset complete. Set a new date to pack again.' : list.date ? 'Checks reset after this day, in your local time.' : 'Set a date to automatically reset checks.'}</p></div></div>
     <div class="section-bar"><h2>THE PACKING LIST</h2><div class="section-bar-actions"><label class="hide-toggle"><input type="checkbox" data-action="hide" ${hideChecked ? 'checked':''}> Hide packed</label><button class="button primary" data-action="add-section">${svg('plus')} Add section</button></div></div>
     ${list.sections.length ? list.sections.map(s => renderSection(s, false, expired)).join('') : '<div class="empty-section">No sections yet. Add one to start your list.</div>'}`;
+  document.querySelectorAll('[data-quick-add]').forEach(resizeEditor);
+  if (quickFocus) {
+    const restored = document.querySelector(`[data-quick-add="${quickFocus.id}"]`);
+    if (restored) { restored.focus({preventScroll:true}); restored.setSelectionRange(quickFocus.start, quickFocus.end); }
+  }
 }
 
 function openDialog(title, eyebrow, body, submit, action, danger=false) {
@@ -216,6 +237,54 @@ function removeSection(sections, sectionId) {
   const index = sections.findIndex(s => s.id === sectionId);
   if (index !== -1) { sections.splice(index, 1); return true; }
   return sections.some(s => removeSection(s.children, sectionId));
+}
+function submitQuickItem(sectionId) {
+  const info = findSection(current(), sectionId);
+  const text = (itemDrafts.get(sectionId) || '').trim();
+  if (!info || !text) { notify('Type an item before adding it.'); return; }
+  itemDrafts.delete(sectionId);
+  mutate(() => { info.section.items.push(item(text, info.locked ? 1 : info.section.priority)); });
+  const input = document.querySelector(`[data-quick-add="${sectionId}"]`);
+  if (input) input.focus();
+}
+function resizeEditor(input) {
+  input.style.height = 'auto';
+  input.style.height = `${input.scrollHeight}px`;
+}
+function startInlineEdit(button) {
+  const type = button.dataset.type, target = button.dataset.id;
+  const input = document.createElement('textarea');
+  input.className = `inline-editor ${type === 'item' ? 'item-name' : ''}`;
+  input.rows = 1; input.maxLength = type === 'item' ? 150 : 100;
+  input.value = button.textContent;
+  input.setAttribute('aria-label', `Edit ${type} name`);
+  input.dataset.inlineType = type; input.dataset.id = target;
+  button.replaceWith(input); resizeEditor(input); input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+function finishInlineEdit(input, cancel=false) {
+  if (!input.isConnected) return;
+  const type = input.dataset.inlineType;
+  const info = type === 'item' ? findItem(current(), input.dataset.id) : findSection(current(), input.dataset.id);
+  if (!info) return;
+  const object = type === 'item' ? info.item : info.section;
+  const name = input.value.trim();
+  if (!cancel && !name) notify('A name cannot be empty. The previous name was kept.');
+  if (!cancel && name && name !== object.name) mutate(() => { object.name = name; }, false);
+  const container = document.createElement('span');
+  container.innerHTML = editableName(type, input.dataset.id, object.name, type === 'item' ? 'item-name' : '');
+  input.replaceWith(container.firstElementChild);
+  const prioritySelect = document.querySelector(`[data-action="priority"][data-type="${type}"][data-id="${input.dataset.id}"]`);
+  if (prioritySelect) prioritySelect.setAttribute('aria-label', `Change priority for ${object.name}`);
+  if (type === 'item') {
+    const checkbox = document.querySelector(`[data-action="check"][data-id="${input.dataset.id}"]`);
+    if (checkbox) checkbox.setAttribute('aria-label', `Pack ${object.name}`);
+  } else {
+    const quickAdd = document.querySelector(`[data-quick-add="${input.dataset.id}"]`);
+    const addButton = document.querySelector(`[data-action="submit-item"][data-id="${input.dataset.id}"]`);
+    if (quickAdd) quickAdd.setAttribute('aria-label', `Add item to ${object.name}`);
+    if (addButton) addButton.setAttribute('aria-label', `Add item to ${object.name}`);
+  }
 }
 function downloadLists(lists, filename) {
   if (expire()) render();
@@ -280,16 +349,41 @@ document.addEventListener('click', event => {
   else if (action === 'delete-list') confirmDialog('Delete this list?', `“${list.name}” and all its sections and items will be removed. You can undo this.`, () => { state.lists = state.lists.filter(l => l.id !== list.id); activeId = state.lists[0]?.id; });
   else if (action === 'add-section') sectionDialog();
   else if (action === 'add-child') sectionDialog(null, findSection(list, target));
+  else if (action === 'inline-edit') startInlineEdit(button);
+  else if (action === 'submit-item') submitQuickItem(target);
   else if (action === 'edit-section') sectionDialog(findSection(list, target));
   else if (action === 'delete-section') { const s = findSection(list, target).section; confirmDialog('Delete this section?', `“${s.name}” and everything inside it will be removed. You can undo this.`, () => removeSection(list.sections, target)); }
   else if (action === 'add-item') itemDialog(findSection(list, target));
   else if (action === 'edit-item') { const info = findItem(list, target); itemDialog({section:info.section, locked:info.locked}, info); }
   else if (action === 'delete-item') { const info = findItem(list, target); mutate(() => { info.section.items = info.section.items.filter(i => i.id !== target); }); }
 });
+document.addEventListener('input', event => {
+  if (event.target.matches('[data-quick-add]')) itemDrafts.set(event.target.dataset.quickAdd, event.target.value);
+  if (event.target.matches('[data-quick-add], [data-inline-type]')) resizeEditor(event.target);
+});
+document.addEventListener('keydown', event => {
+  const input = event.target;
+  if (event.isComposing || event.keyCode === 229) return;
+  if (input.matches('[data-quick-add]') && event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault(); submitQuickItem(input.dataset.quickAdd);
+  } else if (input.matches('[data-inline-type]')) {
+    if (event.key === 'Escape') { event.preventDefault(); finishInlineEdit(input, true); }
+    else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); input.blur(); }
+  }
+});
+document.addEventListener('focusout', event => {
+  if (event.target.matches('[data-inline-type]')) finishInlineEdit(event.target);
+});
 document.addEventListener('change', event => {
   if (!state) return;
   const action = event.target.dataset.action;
   if (action === 'hide') { hideChecked = event.target.checked; render(); }
+  if (action === 'priority') {
+    const info = event.target.dataset.type === 'item' ? findItem(current(), event.target.dataset.id) : findSection(current(), event.target.dataset.id);
+    const value = Number(event.target.value);
+    if (!info || info.locked || !Number.isInteger(value) || value < 1 || value > 4) { notify('This priority cannot be changed.'); render(); return; }
+    mutate(() => { (event.target.dataset.type === 'item' ? info.item : info.section).priority = value; });
+  }
   if (action === 'check') {
     const list = current();
     if (expire() || (list.date && list.date < today())) { render(); notify('Set a new departure date or clear it before packing again.'); return; }
@@ -328,6 +422,11 @@ $('#dialog-cancel').addEventListener('click', () => $('#dialog').close());
 $('#dialog-form').addEventListener('submit', event => { event.preventDefault(); if (dialogAction(new FormData(event.currentTarget)) !== false) $('#dialog').close(); });
 window.addEventListener('storage', event => { if (event.key === KEY) { const loaded = load(); if (loaded) { const wasEditing = $('#dialog').open; if (wasEditing) $('#dialog').close(); state = loaded; undoStack = []; redoStack = []; if (!current()) activeId = state.lists[0]?.id; expire(); render(); notify(wasEditing ? 'Lists changed in another tab. Reopen the editor to make your changes.' : 'Lists updated from another tab.'); } } });
 window.addEventListener('focus', () => { if (state && expire()) render(); });
+window.addEventListener('beforeunload', event => {
+  if ([...itemDrafts.values()].some(value => value.trim()) || document.querySelector('[data-inline-type]')) {
+    event.preventDefault(); event.returnValue = '';
+  }
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state && expire()) render(); });
 if (typeof matchMedia === 'function') { const media = matchMedia('(prefers-color-scheme: light)'); if (media.addEventListener) media.addEventListener('change', () => { if (state && (!state.theme || state.theme === 'system')) setTheme(); }); }
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = svg(el.dataset.icon); });
@@ -359,7 +458,7 @@ window.packingApp = {
     const saved = save(); expire(); render(); return saved;
   },
   backup: () => downloadLists(state.lists, `packing-lists-${today()}.json`),
-  isEditing: () => $('#dialog').open
+  isEditing: () => $('#dialog').open || !!document.querySelector('[data-inline-type]') || [...itemDrafts.values()].some(value => value.trim())
 };
 state = load();
 if (state) { activeId = state.lists[0]?.id; expire(); render(); scheduleMidnight(); setInterval(() => { if (expire()) render(); }, 30000); }
